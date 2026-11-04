@@ -14,8 +14,9 @@ const PYTHON_BASE = `http://127.0.0.1:${PYTHON_PORT}`
 // eigenen, mitgelieferten Dateien.
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const CATALOG_JSON = path.join(process.env.HOME, '.aos', 'fitness', 'workouts', 'catalog.json')
-const CONFIG_YML = path.join(__dirname, 'fitness', 'catalog', 'config.yml')
-const WGER_MAPPING_YML = path.join(__dirname, 'fitness', 'catalog', 'kb', 'wger_mapping.yml')
+const APP_ROOT = process.env.FITNESS_ROOT ? path.resolve(process.env.FITNESS_ROOT) : path.join(__dirname, '..', 'fitness-dev') // Nachbar-Repo fitness-dev
+const CONFIG_YML = path.join(APP_ROOT, 'fitness', 'catalog', 'config.yml')
+const WGER_MAPPING_YML = path.join(APP_ROOT, 'fitness', 'catalog', 'kb', 'wger_mapping.yml')
 
 // Single-key top-level dicts (e.g. { wger_mapping: { mappings: {...} } }) → unwrap to the inner dict
 function unwrapSingleKey(section) {

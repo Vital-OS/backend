@@ -66,8 +66,10 @@ function resolveUid() {
 
 const FITNESS_UID = resolveUid();
 const DATA_DIR   = path.join(os.homedir(), ".aos", "users", FITNESS_UID, "fitness");
-const PUBLIC_DIR = path.join(__dirname, "public");
-const DIST_DIR   = path.join(__dirname, "dist");
+// Eigenes Repo: Frontend (public/, dist/) liegt im Nachbar-Repo fitness-dev (FITNESS_ROOT überschreibt).
+const APP_ROOT   = process.env.FITNESS_ROOT ? path.resolve(process.env.FITNESS_ROOT) : path.join(__dirname, "..", "fitness-dev");
+const PUBLIC_DIR = path.join(APP_ROOT, "public");
+const DIST_DIR   = path.join(APP_ROOT, "dist");
 const STATIC_DIR = process.env.FITNESS_STATIC_DIR ? path.resolve(process.env.FITNESS_STATIC_DIR) : (fs.existsSync(DIST_DIR) ? DIST_DIR : PUBLIC_DIR);
 const PORT       = Number(process.env.PORT || (process.env.NODE_ENV === 'production' ? 6100 : 9100));
 const HOST       = process.env.HOST || "127.0.0.1";
