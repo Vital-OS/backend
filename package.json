@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node server.mjs",
     "dev": "nodemon --watch server --watch server.mjs --ext mjs --signal SIGTERM server.mjs",
-    "test": "node --test server/tests/"
+    "test": "node --test server/tests/ scripts/tests/"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.5",
