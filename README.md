@@ -15,3 +15,7 @@ Das Repo übernimmt die Historie von `fitness-backend`; dessen Remote bleibt vor
 Firebase-Codebase-Namen und Funktionsnamen bleiben erhalten. `firebase.json` dieses Repos besitzt die Functions-Deployments; Frontend-Manifeste nur Hosting. Ein gemeinsamer HTTP-Server aus allen Functions ist noch kein Teil dieser Quellzusammenführung.
 
 Auf ausdrücklichen Nutzerwunsch: keine Lockfile-Erzeugung, keine Backend-Tests und keine Backend-Inbetriebnahme in diesem Schritt. Kein Dienst wurde gestartet, gestoppt oder neu gestartet. Vor einem Backend-Release Abhängigkeiten gemeinsam installieren, Runtime prüfen und die bestehenden Service-Units geplant umstellen. Secrets und Nutzerdaten werden nicht verschoben.
+
+## Dependency-Entkopplung
+
+`nodemon` ist hier als Dev-Abhängigkeit deklariert. Fitness startet den API-Dev-Prozess über `npm --prefix ../backend run dev`. Die übernommenen Journal-Functions-Tests liegen unter `tests/journal` (`npm run test:journal`); sie wurden auf Nutzerwunsch nicht ausgeführt. `deploy/fitness-dev.service` enthält die vorbereitete Unit für die neuen Backend-Pfade, wurde aber nicht installiert. Die bisher installierte Unit verwendet noch das vorhandene nodemon unter Fitness; vor einer Neuinstallation/Bereinigung dieser alten Pakete muss die Unit in einem getrennten Runtime-Schritt umgestellt werden.

@@ -9,7 +9,8 @@
     "start": "node server.mjs",
     "dev": "nodemon --watch server --watch server.mjs --ext mjs --signal SIGTERM server.mjs",
     "test": "node --test server/tests/ scripts/tests/",
-    "tc-proxy": "node scripts/tc-cors-proxy.mjs"
+    "tc-proxy": "node scripts/tc-cors-proxy.mjs",
+    "test:journal": "node --test tests/journal/*.test.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.5",
@@ -21,5 +22,8 @@
     "js-yaml": "^5.5.0",
     "firebase-admin": "^14.5.0",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.10"
   }
 }
