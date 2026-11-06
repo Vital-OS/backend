@@ -5,6 +5,18 @@ const REGION_TIME_ZONE = "Europe/Vienna";
 const MODEL = "gemini-2.5-flash";
 const MAX_INPUT = 12000;
 const MACROS = new Set(["kcal", "protein", "carbs", "fat"]);
+// One shared daily AI budget (observeDailyLimit). The channel id attributes
+// consumption inside the same budget: a future Voice-AI channel counts
+// against the same day, never against a second weekly/daily limit.
+const CHANNEL = "smartLog";
+// Attribution map inside a day quota doc: { [channel]: { used, reserved } }.
+function bumpChannel(byChannel, { used = 0, reserved = 0 }) {
+  const counters = byChannel[CHANNEL] || {};
+  return { ...byChannel, [CHANNEL]: {
+    used: Math.max(0, (counters.used || 0) + used),
+    reserved: Math.max(0, (counters.reserved || 0) + reserved),
+  } };
+}
 function assertExpectedUid(uid, expectedUid) {
   if (typeof expectedUid !== "string" || !expectedUid || expectedUid !== uid) {
     throw new HttpsError("permission-denied", "smart_account_changed");
@@ -23,7 +35,7 @@ function hasOperateEntitlement(entitlement, now) {
 }
 function quotaPolicy(entitlement, config, now) {
   const isOperate = hasOperateEntitlement(entitlement, now);
-  const limit = isOperate ? entitlement.weeklyLimit : (config.observeWeeklyLimit ?? 1);
+  const limit = isOperate ? entitlement.dailyLimit : (config.observeDailyLimit ?? 1);
   if (!Number.isInteger(limit) || limit < 0) throw new HttpsError("failed-precondition", "smart_log_entitlement_not_configured");
   return { tier: isOperate ? "operate" : "observe", limit };
 }
@@ -33,17 +45,12 @@ function isIsoDate(value) {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-function weekKey(now) {
+function dayKey(now) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: REGION_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
   }).formatToParts(now);
   const date = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-  const thursday = new Date(Date.UTC(+date.year, +date.month - 1, +date.day));
-  thursday.setUTCDate(thursday.getUTCDate() + 4 - (thursday.getUTCDay() || 7));
-  const isoYear = thursday.getUTCFullYear();
-  const jan1 = new Date(Date.UTC(isoYear, 0, 1));
-  const week = Math.ceil((((thursday - jan1) / 86400000) + 1) / 7);
-  return `${isoYear}-W${String(week).padStart(2, "0")}`;
+  return `${date.year}-${date.month}-${date.day}`;
 }
 
 function validateInput(data) {
@@ -159,9 +166,9 @@ function validateResult(parsed, input) {
 async function analyze({ db, uid, data, apiKey, fetchImpl, now = new Date() }) {
   const input = validateInput(data);
   const inputHash = fingerprint(input);
-  const key = weekKey(now);
+  const key = dayKey(now);
   const reqRef = db.collection("smartLoggingRequests").doc(uid).collection("requests").doc(input.requestId);
-  const quotaRef = db.collection("smartLoggingQuotas").doc(uid).collection("weeks").doc(key);
+  const quotaRef = db.collection("smartLoggingQuotas").doc(uid).collection("days").doc(key);
   const entitlementRef = db.collection("smartLoggingEntitlements").doc(uid);
   const configRef = db.collection("smartLoggingConfig").doc("default");
 
@@ -182,9 +189,12 @@ async function analyze({ db, uid, data, apiKey, fetchImpl, now = new Date() }) {
     const { tier, limit } = quotaPolicy(entitlement, config, now);
     const used = quotaSnap.exists ? (quotaSnap.get("used") || 0) : 0;
     const pending = quotaSnap.exists ? (quotaSnap.get("reserved") || 0) : 0;
-    if (used + pending >= limit) throw new HttpsError("resource-exhausted", "smart_log_weekly_quota_reached", { tier, week: key, limit });
-    tx.set(quotaRef, { used, reserved: pending + 1, week: key, tier, updatedAt: new Date() }, { merge: true });
-    tx.set(reqRef, { status: "processing", week: key, inputHash, createdAt: new Date(), updatedAt: new Date() });
+    if (used + pending >= limit) throw new HttpsError("resource-exhausted", "smart_log_daily_quota_reached", { tier, day: key, limit });
+    const byChannel = quotaSnap.exists ? (quotaSnap.get("byChannel") || {}) : {};
+    tx.set(quotaRef, { used, reserved: pending + 1, day: key, tier,
+      byChannel: bumpChannel(byChannel, { reserved: 1 }),
+      updatedAt: new Date() }, { merge: true });
+    tx.set(reqRef, { status: "processing", day: key, channel: CHANNEL, inputHash, createdAt: new Date(), updatedAt: new Date() });
     return { cached: null };
   });
   if (reservation.cached) return reservation.cached;
@@ -206,7 +216,10 @@ async function analyze({ db, uid, data, apiKey, fetchImpl, now = new Date() }) {
       const [quotaSnap, reqSnap] = await Promise.all([tx.get(quotaRef), tx.get(reqRef)]);
       if (!reqSnap.exists || reqSnap.get("status") !== "processing") throw new Error("smart_request_state_lost");
       const reserved = Math.max(0, (quotaSnap.get("reserved") || 1) - 1);
-      tx.set(quotaRef, { reserved, used: (quotaSnap.get("used") || 0) + 1, updatedAt: new Date() }, { merge: true });
+      const byChannel = quotaSnap.get("byChannel") || {};
+      tx.set(quotaRef, { reserved, used: (quotaSnap.get("used") || 0) + 1,
+        byChannel: bumpChannel(byChannel, { used: 1, reserved: -1 }),
+        updatedAt: new Date() }, { merge: true });
       tx.set(reqRef, { status: "succeeded", result, updatedAt: new Date() }, { merge: true });
     });
     return result;
@@ -220,7 +233,9 @@ async function analyze({ db, uid, data, apiKey, fetchImpl, now = new Date() }) {
           // a retry with the same ID cannot trigger a second model call.
           tx.set(reqRef, { status: "locked", updatedAt: new Date(), failure: "provider_result_unknown" }, { merge: true });
         } else {
-          tx.set(quotaRef, { reserved: Math.max(0, (quotaSnap.get("reserved") || 1) - 1), updatedAt: new Date() }, { merge: true });
+          tx.set(quotaRef, { reserved: Math.max(0, (quotaSnap.get("reserved") || 1) - 1),
+            byChannel: bumpChannel(quotaSnap.get("byChannel") || {}, { reserved: -1 }),
+            updatedAt: new Date() }, { merge: true });
           tx.set(reqRef, { status: "failed", updatedAt: new Date() }, { merge: true });
         }
       }
@@ -230,8 +245,8 @@ async function analyze({ db, uid, data, apiKey, fetchImpl, now = new Date() }) {
 }
 
 async function getQuotaStatus({ db, uid, now = new Date() }) {
-  const week = weekKey(now);
-  const quota = db.collection("smartLoggingQuotas").doc(uid).collection("weeks").doc(week);
+  const day = dayKey(now);
+  const quota = db.collection("smartLoggingQuotas").doc(uid).collection("days").doc(day);
   const entitlement = db.collection("smartLoggingEntitlements").doc(uid);
   const config = db.collection("smartLoggingConfig").doc("default");
   return db.runTransaction(async (tx) => {
@@ -239,8 +254,8 @@ async function getQuotaStatus({ db, uid, now = new Date() }) {
     const { tier, limit } = quotaPolicy(e.data() || {}, c.data() || {}, now);
     const used = q.exists ? (q.get("used") || 0) : 0;
     const reserved = q.exists ? (q.get("reserved") || 0) : 0;
-    return { tier, week, timeZone: REGION_TIME_ZONE, limit, used, reserved, remaining: Math.max(0, limit - used - reserved) };
+    return { tier, day, channel: CHANNEL, timeZone: REGION_TIME_ZONE, limit, used, reserved, remaining: Math.max(0, limit - used - reserved) };
   });
 }
 
-module.exports = { analyze, getQuotaStatus, weekKey, validateInput, validateResult, assertExpectedUid };
+module.exports = { analyze, getQuotaStatus, dayKey, validateInput, validateResult, assertExpectedUid };
