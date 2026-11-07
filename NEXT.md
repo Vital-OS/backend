@@ -1,5 +1,10 @@
 # NEXT.md
 
+- [ ] Smart-Log-Makro-Schätzungen im freigegebenen Emulator mit drei Fällen
+  abnehmen: explizite Menge, eindeutiges Einzel-Lebensmittel ohne Menge,
+  vages Mischgericht. Werte aus dem Nutzertext müssen unverändert bleiben;
+  Modellschätzungen müssen markiert sein und ihre Portionsannahme in der
+  editierbaren Notiz zeigen. Änderungen erst nach Bestätigung speichern.
 - [ ] `getOpenHabitsToday` gegen eine freigegebene Functionstestumgebung prüfen:
   sichtbare aktive User-Habits dürfen Reminder auslösen; gelöschte, versteckte
   und `systemTracker`-Habits dürfen es nicht. Kein Produktiv-Deploy ohne

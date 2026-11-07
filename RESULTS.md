@@ -1,3 +1,9 @@
+## 2026-11-07 — Makro-Schätzungen an Portionshinweise gebunden
+
+Der Smart-Log-Prompt übernimmt vom Nutzer genannte Makros unverändert. Modellwerte werden nur für ausreichend bestimmte Lebensmittel geschätzt; bei fehlender Menge ist eine typische Portion nur für ein eindeutiges Einzel-Lebensmittel erlaubt und die Annahme kommt in die editierbare Mahlzeitnotiz. Vage Mischgerichte bleiben ohne erfundene Werte. Jede Modellschätzung bleibt über `estimated_fields` markiert. Syntax/Diff werden vor dem Commit geprüft; kein Test, Build oder Deploy.
+
+---
+
 ## 2026-11-07 — Smart Journal: vier Tages-Deposits
 
 - Smart-Log-Prompt und Response-Validierung um vier evidenzgebundene
