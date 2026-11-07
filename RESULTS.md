@@ -1,3 +1,9 @@
+## 2026-11-07 — Smart-Log erkennt Kraftübungen und Sätze
+
+Smart-Log kann ausdrücklich genannte Kraftübungen sowie genannte Wiederholungen und kg-Angaben strukturiert vorschlagen. Backend und Journal-Client begrenzen und validieren die Felder; die Vorschau erlaubt Korrekturen, Hinzufügen und Entfernen vor dem Speichern. Fitness-Sessions erhalten `exercises`/`exercise_count` im bestehenden Sessionformat. Syntax- und Diff-Prüfungen; keine Tests, kein Build, kein Deploy.
+
+---
+
 ## 2026-11-07 — Makro-Schätzungen an Portionshinweise gebunden
 
 Der Smart-Log-Prompt übernimmt vom Nutzer genannte Makros unverändert. Modellwerte werden nur für ausreichend bestimmte Lebensmittel geschätzt; bei fehlender Menge ist eine typische Portion nur für ein eindeutiges Einzel-Lebensmittel erlaubt und die Annahme kommt in die editierbare Mahlzeitnotiz. Vage Mischgerichte bleiben ohne erfundene Werte. Jede Modellschätzung bleibt über `estimated_fields` markiert. Syntax/Diff werden vor dem Commit geprüft; kein Test, Build oder Deploy.

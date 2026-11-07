@@ -102,7 +102,7 @@ daily_deposits: Objekt mit genau den Textfeldern body, business, balance und bei
 meals: nur klar erwähnte Mahlzeiten/Getränke; type ist breakfast, lunch, dinner oder snack.
 time nur als HH:mm, wenn ausdrücklich genannt. Makros für ein ausdrücklich erwähntes Essen erfassen: im Text genannte Werte unverändert übernehmen; fehlende Werte nur schätzen, wenn Lebensmittel und Menge klar sind. Fehlt die Menge, darfst du bei einem eindeutig benannten Einzel-Lebensmittel eine typische Portion annehmen; nenne diese Grundlage in notes (z. B. "Portion geschätzt: 1 mittelgroßer Apfel"). Bei vagen Sammelbegriffen oder Gerichten mit unbekannten Zutaten keine Makros erfinden, sondern null lassen. Jede modellgeschätzte Makrogröße unter estimated_fields (kcal, protein, carbs, fat) markieren; explizit vom Nutzer genannte Werte nicht markieren. Runde Schätzungen sinnvoll und vermeide Dezimalstellen bzw. Scheingenauigkeit. Die Vorschau lässt Werte und Schätzmarkierungen bearbeiten.
 habits_done darf nur exakt passende Namen aus dieser Liste enthalten: ${JSON.stringify(habits)}
-fitness_sessions nur für klar berichtete, bereits absolvierte Einheiten. Felder: activity_type (strength, hiit, running, walking, cycling, rowing, swimming, hiking, climbing, yoga, stretching), date als YYYY-MM-DD wenn aus Bezugsdatum ${date} eindeutig, sonst weglassen; duration_minutes als ganze Zahl oder weglassen, notes, time nur bei ausdrücklich genannter Uhrzeit. Keine Übungen/Sätze hinzuerfinden.
+fitness_sessions nur für klar berichtete, bereits absolvierte Einheiten. Felder: activity_type (strength, hiit, running, walking, cycling, rowing, swimming, hiking, climbing, yoga, stretching), date als YYYY-MM-DD wenn aus Bezugsdatum ${date} eindeutig, sonst weglassen; duration_minutes als ganze Zahl oder weglassen, notes, time nur bei ausdrücklich genannter Uhrzeit. Bei strength zusätzlich exercises: nur ausdrücklich genannte absolvierte Übungen, je {name, sets:[{reps,weight_kg}]}. Nur ausdrücklich genannte Wiederholungen und kg-Gewichte eintragen; unbekannte Werte null, keine Sätze oder Übungen hinzuerfinden. Keine Übungen für andere activity_types.
 relax_sessions nur für klar absolvierte Praxis. Felder: technique, date wenn eindeutig, minutes als ganze Zahl oder weglassen, note. Stimmung nicht ableiten.
 planner_tasks nur für ausdrücklich zukünftige Absichten mit konkretem Verb. Bezugsdatum des Journaleintrags: ${date}. Felder: title, date (YYYY-MM-DD nur wenn aus Kontext eindeutig ableitbar), time (HH:mm nur ausdrücklich genannt), duration_minutes nur wenn genannt, notes. Keine Termine aus vagen Wünschen erzeugen.
 water_ml ist eine klar genannte Trinkmenge als ganze ml-Zahl, sonst 0. Tags helfen nur bei der Zuordnung, nicht als Fakten: ${JSON.stringify(tags)}
@@ -164,13 +164,25 @@ function validateResult(parsed, input) {
     if (parsed[key] != null && (!Array.isArray(parsed[key]) || parsed[key].length > cap)) throw new Error(`schema_${key}`);
   }
   const fitness_sessions = (parsed.fitness_sessions ?? []).map((item) => {
-    if (!item || typeof item !== "object" || Object.keys(item).some((key) => !["activity_type", "date", "duration_minutes", "notes", "time"].includes(key))) throw new Error("schema_fitness");
+    if (!item || typeof item !== "object" || Object.keys(item).some((key) => !["activity_type", "date", "duration_minutes", "notes", "time", "exercises"].includes(key))) throw new Error("schema_fitness");
     if (!fitnessTypes.has(item.activity_type)) throw new Error("schema_fitness_type");
     if (item.duration_minutes != null && (!Number.isInteger(item.duration_minutes) || item.duration_minutes < 1 || item.duration_minutes > 1440)) throw new Error("schema_fitness_duration");
     if (item.notes != null && (typeof item.notes !== "string" || item.notes.length > 500)) throw new Error("schema_fitness_notes");
     if (item.time != null && (typeof item.time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(item.time))) throw new Error("schema_fitness_time");
     if (item.date != null && !isIsoDate(item.date)) throw new Error("schema_fitness_date");
-    return { activity_type: item.activity_type, date: item.date || input.date, duration_minutes: item.duration_minutes ?? null, notes: item.notes || "", time: item.time || null };
+    if (item.exercises != null && (item.activity_type !== "strength" || !Array.isArray(item.exercises) || item.exercises.length > 20)) throw new Error("schema_fitness_exercises");
+    const exercises = (item.exercises ?? []).map((exercise) => {
+      if (!exercise || typeof exercise !== "object" || Object.keys(exercise).some((key) => !["name", "sets"].includes(key))) throw new Error("schema_fitness_exercise");
+      if (typeof exercise.name !== "string" || !exercise.name.trim() || exercise.name.length > 120 || !Array.isArray(exercise.sets) || exercise.sets.length > 30) throw new Error("schema_fitness_exercise");
+      const sets = exercise.sets.map((set) => {
+        if (!set || typeof set !== "object" || Object.keys(set).some((key) => !["reps", "weight_kg"].includes(key))) throw new Error("schema_fitness_set");
+        if (set.reps != null && (!Number.isInteger(set.reps) || set.reps < 1 || set.reps > 1000)) throw new Error("schema_fitness_reps");
+        if (set.weight_kg != null && (typeof set.weight_kg !== "number" || !Number.isFinite(set.weight_kg) || set.weight_kg < 0 || set.weight_kg > 1000)) throw new Error("schema_fitness_weight");
+        return { reps: set.reps ?? null, weight_kg: set.weight_kg ?? null };
+      });
+      return { name: exercise.name.trim(), sets };
+    });
+    return { activity_type: item.activity_type, date: item.date || input.date, duration_minutes: item.duration_minutes ?? null, notes: item.notes || "", time: item.time || null, exercises };
   });
   const relax_sessions = (parsed.relax_sessions ?? []).map((item) => {
     if (!item || typeof item !== "object" || Object.keys(item).some((key) => !["technique", "date", "minutes", "note"].includes(key))) throw new Error("schema_relax");

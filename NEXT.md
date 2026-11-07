@@ -1,3 +1,7 @@
+- [ ] Übungserkennung im Emulator mit Freitext-Fällen abnehmen: nur genannte
+  Übungen/Sätze übernehmen, Vorschau bearbeiten, gespeicherte Fitness-Session
+  im Fitness-Modul wieder öffnen. Keine Tests, kein Build oder Deploy wurden
+  für die Implementierung ausgeführt.
 # NEXT.md
 
 - [ ] Smart-Log-Makro-Schätzungen im freigegebenen Emulator mit drei Fällen
