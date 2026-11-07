@@ -76,8 +76,9 @@ function validateInput(data) {
 
 function promptFor({ text, date, tags, habits }) {
   return `Du extrahierst strukturierte Tracker-Daten aus einem freien Tagebuchtext. Erfinde nichts.
-Gib ausschließlich JSON mit journal_entry, water_ml, meals, habits_done, fitness_sessions, relax_sessions und planner_tasks zurück.
+Gib ausschließlich JSON mit daily_deposits, journal_entry, water_ml, meals, habits_done, fitness_sessions, relax_sessions und planner_tasks zurück.
 journal_entry: knappe deutsche Zusammenfassung. Der Originaltext wird separat unverändert gespeichert.
+daily_deposits: Objekt mit genau den Textfeldern body, business, balance und being. Fasse je Bereich in einem kurzen Satz zusammen, was der Text ausdrücklich über den Tag belegt. body = Bewegung, Essen, Schlaf und körperliche Pflege; business = Arbeit, Lernen und wichtige Vorhaben; balance = Beziehungen, Erholung, Freude und Grenzen; being = Meditation, Aufmerksamkeit, innerer Zustand und persönliche Ausrichtung. Ein Ereignis nur einer passenden Hauptkategorie zuordnen. Wenn es keinen klaren Beleg für einen Bereich gibt, dessen Wert als leeren String zurückgeben. Nichts aus anderen Bereichen ableiten, keine Psychologie diagnostizieren, keine Bewertung oder Motivation ergänzen. Der Nutzer kann leere oder ungenaue Felder selbst bearbeiten.
 meals: nur klar erwähnte Mahlzeiten/Getränke; type ist breakfast, lunch, dinner oder snack.
 time nur als HH:mm, wenn ausdrücklich genannt. Makros nur nennen, wenn im Text oder als Schätzung für ein ausdrücklich erwähntes Essen; unbekannte Makros weglassen, nie 0 erfinden. Jede geschätzte Größe unter estimated_fields (kcal, protein, carbs, fat) markieren.
 habits_done darf nur exakt passende Namen aus dieser Liste enthalten: ${JSON.stringify(habits)}
@@ -98,9 +99,18 @@ function fingerprint(input) {
 }
 
 function validateResult(parsed, input) {
-  const allowedRoot = new Set(["journal_entry", "water_ml", "meals", "habits_done", "fitness_sessions", "relax_sessions", "planner_tasks"]);
+  const allowedRoot = new Set(["daily_deposits", "journal_entry", "water_ml", "meals", "habits_done", "fitness_sessions", "relax_sessions", "planner_tasks"]);
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)
       || Object.keys(parsed).some((key) => !allowedRoot.has(key))) throw new Error("schema_root");
+  const depositFields = ["body", "business", "balance", "being"];
+  const rawDeposits = parsed.daily_deposits ?? {};
+  if (!rawDeposits || typeof rawDeposits !== "object" || Array.isArray(rawDeposits)
+      || Object.keys(rawDeposits).some((key) => !depositFields.includes(key))) throw new Error("schema_daily_deposits");
+  const daily_deposits = Object.fromEntries(depositFields.map((field) => {
+    const value = rawDeposits[field] ?? "";
+    if (typeof value !== "string" || value.length > 500) throw new Error(`schema_daily_deposit_${field}`);
+    return [field, value.trim()];
+  }));
   if (typeof parsed.journal_entry !== "string" || parsed.journal_entry.length > 4000) throw new Error("schema_journal");
   if (!Number.isInteger(parsed.water_ml) || parsed.water_ml < 0 || parsed.water_ml > 20000) throw new Error("schema_water");
   if (!Array.isArray(parsed.meals) || parsed.meals.length > 20) throw new Error("schema_meals");
@@ -159,7 +169,7 @@ function validateResult(parsed, input) {
     if (item.notes != null && (typeof item.notes !== "string" || item.notes.length > 500)) throw new Error("schema_planner_notes");
     return { title: item.title.trim(), date: item.date || null, time: item.time || null, duration_minutes: item.duration_minutes ?? null, notes: item.notes || "" };
   });
-  return { request_id: input.requestId, original_text: input.text, source_tags: input.tags,
+  return { request_id: input.requestId, original_text: input.text, source_tags: input.tags, daily_deposits,
     journal_entry: parsed.journal_entry, water_ml: parsed.water_ml, meals, habits_done, fitness_sessions, relax_sessions, planner_tasks };
 }
 
