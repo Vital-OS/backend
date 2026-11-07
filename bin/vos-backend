@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+backend_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$backend_root"
+case "${1:-start}" in
+  start) exec node server.mjs ;;
+  tc-proxy) exec node scripts/tc-cors-proxy.mjs ;;
+  *) echo "Usage: vos-backend [start|tc-proxy]" >&2; exit 2 ;;
+esac
