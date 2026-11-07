@@ -39,6 +39,26 @@ function quotaPolicy(entitlement, config, now) {
   if (!Number.isInteger(limit) || limit < 0) throw new HttpsError("failed-precondition", "smart_log_entitlement_not_configured");
   return { tier: isOperate ? "operate" : "observe", limit };
 }
+function providerUsageFrom(usageMetadata) {
+  const fields = [
+    ["promptTokenCount", "promptTokenCount"],
+    ["candidatesTokenCount", "candidatesTokenCount"],
+    ["totalTokenCount", "totalTokenCount"],
+    ["cachedContentTokenCount", "cachedContentTokenCount"],
+    ["thoughtsTokenCount", "thoughtsTokenCount"],
+    ["toolUsePromptTokenCount", "toolUsePromptTokenCount"],
+  ];
+  const usage = { provider: "gemini-developer-api", model: MODEL, metricsAvailable: false };
+  for (const [source, target] of fields) {
+    const value = usageMetadata?.[source];
+    if (Number.isSafeInteger(value) && value >= 0) {
+      usage[target] = value;
+      usage.metricsAvailable = true;
+    }
+  }
+  if (typeof usageMetadata?.serviceTier === "string") usage.serviceTier = usageMetadata.serviceTier;
+  return usage;
+}
 function isIsoDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00.000Z`);
@@ -210,6 +230,7 @@ async function analyze({ db, uid, data, apiKey, fetchImpl, now = new Date() }) {
   if (reservation.cached) return reservation.cached;
 
   let providerStarted = false;
+  let providerUsage = null;
   try {
     providerStarted = true;
     const response = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
@@ -219,6 +240,7 @@ async function analyze({ db, uid, data, apiKey, fetchImpl, now = new Date() }) {
     });
     if (!response.ok) throw new Error(`provider_http_${response.status}`);
     const body = await response.json();
+    providerUsage = providerUsageFrom(body?.usageMetadata);
     const raw = body?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("");
     if (!raw) throw new Error("provider_empty_response");
     const result = validateResult(JSON.parse(raw), input);
@@ -230,7 +252,7 @@ async function analyze({ db, uid, data, apiKey, fetchImpl, now = new Date() }) {
       tx.set(quotaRef, { reserved, used: (quotaSnap.get("used") || 0) + 1,
         byChannel: bumpChannel(byChannel, { used: 1, reserved: -1 }),
         updatedAt: new Date() }, { merge: true });
-      tx.set(reqRef, { status: "succeeded", result, updatedAt: new Date() }, { merge: true });
+      tx.set(reqRef, { status: "succeeded", result, providerUsage, updatedAt: new Date() }, { merge: true });
     });
     return result;
   } catch (error) {
@@ -241,7 +263,8 @@ async function analyze({ db, uid, data, apiKey, fetchImpl, now = new Date() }) {
           // Gemini may have processed/billed the request even if its response
           // or our success write failed. Keep the request and quota locked so
           // a retry with the same ID cannot trigger a second model call.
-          tx.set(reqRef, { status: "locked", updatedAt: new Date(), failure: "provider_result_unknown" }, { merge: true });
+          tx.set(reqRef, { status: "locked", updatedAt: new Date(), failure: "provider_result_unknown",
+            providerUsage: providerUsage || providerUsageFrom(null) }, { merge: true });
         } else {
           tx.set(quotaRef, { reserved: Math.max(0, (quotaSnap.get("reserved") || 1) - 1),
             byChannel: bumpChannel(quotaSnap.get("byChannel") || {}, { reserved: -1 }),

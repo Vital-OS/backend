@@ -1,5 +1,11 @@
 # NEXT.md
 
-- [ ] Verifiziere die Response und die abgerechneten Tokenmengen der neuen
-  Felder in freigegebener Emulator-/Testumgebung; danach Kosten je Analyse
-  dokumentieren. Kein Produktiv-Deploy ohne Owner-Release-Gate.
+- [ ] Verifiziere `providerUsage` (Prompt-, Candidate-, Total-, Cache-,
+  Thinking- und Tool-Prompt-Tokens) gegen eine echte Gemini-Response in einer
+  freigegebenen Umgebung. Im Firestore-Request-Datensatz bleiben Modell und
+  Provider-Metadaten auch bei ungültiger/abgebrochener Antwort erhalten, wenn
+  Gemini eine Usage-Response geliefert hat.
+- [ ] Abrechnungsart des aktiven API-Projekts und reale Analysekosten gegen
+  Google-Cloud-Abrechnung abgleichen. Die veröffentlichte Standard-Preisangabe
+  allein belegt weder den aktivierten Tarif noch die tatsächliche Rechnung.
+  Kein Produktiv-Deploy ohne Owner-Release-Gate.
