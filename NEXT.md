@@ -1,5 +1,9 @@
 # NEXT.md
 
+- [ ] `getOpenHabitsToday` gegen eine freigegebene Functionstestumgebung prüfen:
+  sichtbare aktive User-Habits dürfen Reminder auslösen; gelöschte, versteckte
+  und `systemTracker`-Habits dürfen es nicht. Kein Produktiv-Deploy ohne
+  Owner-Release-Gate.
 - [ ] Verifiziere `providerUsage` (Prompt-, Candidate-, Total-, Cache-,
   Thinking- und Tool-Prompt-Tokens) gegen eine echte Gemini-Response in einer
   freigegebenen Umgebung. Im Firestore-Request-Datensatz bleiben Modell und

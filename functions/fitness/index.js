@@ -249,7 +249,10 @@ async function getOpenHabitsToday(userRef, date) {
   const doneIds = new Set(recordsSnap.docs.map((doc) => doc.data().habitId));
   return habitsSnap.docs
     .map((doc) => ({ uuid: doc.id, ...doc.data() }))
-    .filter((habit) => !habit.deleted && !doneIds.has(habit.uuid));
+    // System tracker habits are hidden implementation records used to mirror
+    // Fitness/Fuel/Relax activity into Daily Four. They are not user-authored
+    // habits and must never generate a push reminder.
+    .filter((habit) => !habit.deleted && !habit.hidden && !habit.systemTracker && !doneIds.has(habit.uuid));
 }
 
 async function sendReminder(uid, tokens, title, body, link, tag = "fitness-reminder") {
