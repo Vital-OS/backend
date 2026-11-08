@@ -23,6 +23,35 @@ exports.getSmartLogQuota = functions.region("europe-west1").https.onCall(async (
   return smartLog.getQuotaStatus({ db: getFirestore(), uid: context.auth.uid });
 });
 
+// Fail-closed error mapping for analyzeSmartLog: every non-HttpsError leaves
+// the callable with a defined HttpsError code and a message that carries the
+// underlying cause (provider HTTP status, rejected provider answer, timeout)
+// instead of a bare 500 "smart_log_failed" with empty details.
+function smartLogFailure(error) {
+  const message = String(error?.message || error || "unknown");
+  const httpStatus = /^provider_http_(\d{3})$/.exec(message);
+  if (httpStatus) {
+    const status = Number(httpStatus[1]);
+    if (status === 429) return ["resource-exhausted", `smart_log_provider_rate_limited (Gemini HTTP ${status})`];
+    if (status === 408 || status === 504) return ["deadline-exceeded", `smart_log_provider_timeout (Gemini HTTP ${status})`];
+    if (status >= 500) return ["unavailable", `smart_log_provider_unavailable (Gemini HTTP ${status})`];
+    return ["internal", `smart_log_provider_rejected (Gemini HTTP ${status})`];
+  }
+  if (error?.name === "AbortError" || error?.name === "TimeoutError") {
+    return ["deadline-exceeded", "smart_log_provider_timeout"];
+  }
+  if (error instanceof SyntaxError) {
+    return ["internal", "smart_log_invalid_result (provider response not valid JSON)"];
+  }
+  if (message === "provider_empty_response" || /^schema_/.test(message)) {
+    return ["internal", `smart_log_invalid_result (${message})`];
+  }
+  if (message === "fetch failed" || error instanceof TypeError) {
+    return ["unavailable", "smart_log_provider_unreachable (network)"];
+  }
+  return ["internal", `smart_log_failed (${message.slice(0, 160)})`];
+}
+
 exports.analyzeSmartLog = functions
   .region("europe-west1")
   .runWith({ secrets: [GEMINI_API_KEY], timeoutSeconds: 60, memory: "256MB" })
@@ -45,7 +74,8 @@ exports.analyzeSmartLog = functions
     } catch (error) {
       if (error instanceof functions.https.HttpsError) throw error;
       console.error("Smart Log analysis failed", error);
-      throw new functions.https.HttpsError("internal", "smart_log_failed");
+      const [code, reason] = smartLogFailure(error);
+      throw new functions.https.HttpsError(code, reason);
     }
   });
 

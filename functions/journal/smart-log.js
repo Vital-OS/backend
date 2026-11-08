@@ -242,6 +242,7 @@ async function analyze({ db, uid, data, apiKey, fetchImpl, now = new Date() }) {
   if (reservation.cached) return reservation.cached;
 
   let providerStarted = false;
+  let outcomeDecided = false;
   let providerUsage = null;
   try {
     providerStarted = true;
@@ -255,6 +256,9 @@ async function analyze({ db, uid, data, apiKey, fetchImpl, now = new Date() }) {
     providerUsage = providerUsageFrom(body?.usageMetadata);
     const raw = body?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("");
     if (!raw) throw new Error("provider_empty_response");
+    // From here the provider answered in full: anything that fails now is a
+    // final rejection of that answer, never an unknown outcome.
+    outcomeDecided = true;
     const result = validateResult(JSON.parse(raw), input);
     await db.runTransaction(async (tx) => {
       const [quotaSnap, reqSnap] = await Promise.all([tx.get(quotaRef), tx.get(reqRef)]);
@@ -271,17 +275,23 @@ async function analyze({ db, uid, data, apiKey, fetchImpl, now = new Date() }) {
     await db.runTransaction(async (tx) => {
       const [quotaSnap, reqSnap] = await Promise.all([tx.get(quotaRef), tx.get(reqRef)]);
       if (reqSnap.exists && reqSnap.get("status") === "processing") {
-        if (providerStarted) {
-          // Gemini may have processed/billed the request even if its response
-          // or our success write failed. Keep the request and quota locked so
-          // a retry with the same ID cannot trigger a second model call.
+        if (providerStarted && !outcomeDecided) {
+          // Gemini may have processed/billed the request even though its own
+          // response or our success write failed mid-flight. Keep the request
+          // and quota locked so a retry with the same ID cannot trigger a
+          // second model call.
           tx.set(reqRef, { status: "locked", updatedAt: new Date(), failure: "provider_result_unknown",
             providerUsage: providerUsage || providerUsageFrom(null) }, { merge: true });
         } else {
+          // Either the request never reached Gemini, or Gemini answered and
+          // the answer was rejected outright. No unknown outcome exists: free
+          // the reservation so the day quota is not stuck and mark the request
+          // failed (a retry books a fresh provider call under its own quota).
           tx.set(quotaRef, { reserved: Math.max(0, (quotaSnap.get("reserved") || 1) - 1),
             byChannel: bumpChannel(quotaSnap.get("byChannel") || {}, { reserved: -1 }),
             updatedAt: new Date() }, { merge: true });
-          tx.set(reqRef, { status: "failed", updatedAt: new Date() }, { merge: true });
+          tx.set(reqRef, { status: "failed", updatedAt: new Date(),
+            failure: String(error?.message || "unknown").slice(0, 200) }, { merge: true });
         }
       }
     });
