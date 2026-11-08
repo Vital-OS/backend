@@ -1,3 +1,7 @@
+## 2026-11-08 — Functions package-lock.json versioniert
+
+`functions/fitness/package-lock.json` und `functions/journal/package-lock.json` in den Tree aufgenommen (waren untracked; Deploy/CI-Reproduzierbarkeit).
+
 ## 2026-11-08 — Journal-Functions Deploy vitalos-prod (Owner „deploy“)
 
 `firebase deploy --only functions:journal --project vitalos-prod` aus `~/dev/backend` (HEAD `a10eab3`, Fix `5f2f694`). Alle 8 Journal-Functions Successful update; `analyzeSmartLog` ACTIVE `europe-west1` updateTime `2026-11-08T21:17:48Z`. Emulator-Gruennachweis offen (Mo 13:00). Org-Task `5f09bbb1` annotiert.
