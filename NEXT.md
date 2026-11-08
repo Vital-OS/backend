@@ -4,6 +4,20 @@
   für die Implementierung ausgeführt.
 # NEXT.md
 
+- [ ] Fix `5f2f694` (Smart-Log fail-closed + Lock-Freigabe) deployen: Owner-Gate
+  beim CEO/Owner, Deploy von ALPHA nie. Erst nach Deploy ist der Emulator-Lauf
+  (z. B. 13:00) ein Beleg-Kandidat.
+- [ ] Alt-Lock des Emulator-Testkontos aufräumen: Request `locked` (failure
+  `provider_result_unknown`) + `reserved=1` im Tages-Kontingent 2026-11-08
+  (Wien) blockieren heute jede Analyse desselben Kontos (fail-closed mit
+  `smart_log_daily_quota_reached`, belegt aber nicht den Fix). Firestore-Cleanup
+  = Schreibzugriff auf Produktivdaten → CEO/Owner-Entscheidung; alternativ
+  Tagesrollover abwarten. Neuer Code wirkt nur für künftige Requests.
+- [ ] Testfile `tests/journal/smart-log-functions.test.mjs` hängt noch dem
+  Wochen-Modell an (9 Vorbestand-Failures, Code bereits Tagesbudget) und prüft
+  weder Lock-Freigabe noch Fehler-Mapping; Testumstellung bleibt offen
+  (Backend-Tests laut AGENTS.md vom Owner ausgenommen).
+
 - [ ] Smart-Log-Makro-Schätzungen im freigegebenen Emulator mit drei Fällen
   abnehmen: explizite Menge, eindeutiges Einzel-Lebensmittel ohne Menge,
   vages Mischgericht. Werte aus dem Nutzertext müssen unverändert bleiben;

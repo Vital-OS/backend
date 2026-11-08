@@ -1,3 +1,9 @@
+## 2026-11-08 — analyzeSmartLog fail closed abbilden, entschiedene Quota-Locks freigeben
+
+Der Emulator-Lauf 08.11. 01:14 CET endete auf 500 `smart_log_failed` mit leeren Details (Org-Task 5f09bbb1). Function-Log-Beleg: Gemini antwortete, `validateResult` warf `schema_meal` (Nicht-HttpsError) → Catch-all-500; danach blieb der Request `locked` mit gebundener Tagesquote (1/1 → 0/1, klemmender Lock). Fix lokal auf dev, Commit `5f2f694`: `index.js` mappt jetzt jeden Nicht-HttpsError per `smartLogFailure()` auf einen definierten HttpsError-Code mit sprechendem Fehlertext inkl. Provider-Status (429→resource-exhausted, 408/504→deadline-exceeded, 5xx→unavailable, Schema/JSON→internal `smart_log_invalid_result`, Netz→unavailable); `smart-log.js` gibt bei vom Provider vollständig gelieferter, abschließend abgelehnter Antwort (leer/ungültiges JSON/Schema, Flag `outcomeDecided`) die Quota-Reservation frei und markiert den Request `failed` samt Grund — Transport-Fehler mit unbekanntem Ausgang bleiben wie bisher `locked`. Belege: `node --check` beide Dateien grün; Test-Suite identisch zur Baseline 15/24 (9 Rot = Vorbestand, Testfile noch Wochen-Modell); Ad-hoc-Probe 5/5 PASS, Mapping-Probe 9/9 PASS. Kein Deploy, kein Push.
+
+---
+
 ## 2026-11-07 — Smart-Log erkennt Kraftübungen und Sätze
 
 Smart-Log kann ausdrücklich genannte Kraftübungen sowie genannte Wiederholungen und kg-Angaben strukturiert vorschlagen. Backend und Journal-Client begrenzen und validieren die Felder; die Vorschau erlaubt Korrekturen, Hinzufügen und Entfernen vor dem Speichern. Fitness-Sessions erhalten `exercises`/`exercise_count` im bestehenden Sessionformat. Syntax- und Diff-Prüfungen; keine Tests, kein Build, kein Deploy.
