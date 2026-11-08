@@ -1,10 +1,11 @@
+- [ ] Emulator-Gruennachweis Mo 13:00: analyzeSmartLog Ende gruen (nach Deploy 5f2f694)
 - [ ] Übungserkennung im Emulator mit Freitext-Fällen abnehmen: nur genannte
   Übungen/Sätze übernehmen, Vorschau bearbeiten, gespeicherte Fitness-Session
   im Fitness-Modul wieder öffnen. Keine Tests, kein Build oder Deploy wurden
   für die Implementierung ausgeführt.
 # NEXT.md
 
-- [ ] Fix `5f2f694` (Smart-Log fail-closed + Lock-Freigabe) deployen: Owner-Gate
+- [x] Fix `5f2f694` (Smart-Log fail-closed + Lock-Freigabe) deployen: Owner-Gate — deployed 2026-11-08 vitalos-prod
   beim CEO/Owner, Deploy von ALPHA nie. Erst nach Deploy ist der Emulator-Lauf
   (z. B. 13:00) ein Beleg-Kandidat.
 - [ ] Alt-Lock des Emulator-Testkontos aufräumen: Request `locked` (failure
