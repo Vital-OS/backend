@@ -1,3 +1,7 @@
+# 2026-11-09 — Plan-Abnahme: Org-zsh + Deploy-Nachweis
+
+Deploy `functions:journal` vitalos-prod bereits ACTIVE (`analyzeSmartLog` 2026-11-08T21:17:48Z). Plan-Luecke geschlossen: zsh `vitalos-org.zsh` + orgsh-Hook; bare task = Org-DB. Annotation `5f09bbb1`.
+
 ## 2026-11-09 — fuel shared ohne Symlink
 
 - `fuel/src/shared` ist echte SOT (nicht mehr Link auf fuel-dev).
