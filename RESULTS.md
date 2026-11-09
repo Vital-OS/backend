@@ -1,3 +1,7 @@
+## 2026-11-09 — Coach mountet fitness/backend
+
+- Sessions-Python unter `fitness/backend` wird von `coach-api` als `/fitness-api` geladen.
+
 # 2026-11-09 — Plan-Abnahme: Org-zsh + Deploy-Nachweis
 
 Deploy `functions:journal` vitalos-prod bereits ACTIVE (`analyzeSmartLog` 2026-11-08T21:17:48Z). Plan-Luecke geschlossen: zsh `vitalos-org.zsh` + orgsh-Hook; bare task = Org-DB. Annotation `5f09bbb1`.

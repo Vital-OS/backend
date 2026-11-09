@@ -27,3 +27,10 @@ cd ~/dev/backend/fitness && python3 -m backend serve
 
 Coach-:9150 und dieses Python-`backend/` sind **verschiedene** Stacks.
 Details Ownership: `~/dev/coach-dev/docs/OWNERSHIP-MAP.md`.
+
+## Coach-Mount
+
+`coach-api.service` (:9150) mountet dieses Paket unter **`/fitness-api`**
+(`COACH_FITNESS_BACKEND_ROOT` Default = dieser Ordner). Inbox/Catalog bleiben
+`coach-dev` (`fitness.api`) — nicht verwechseln.
+
