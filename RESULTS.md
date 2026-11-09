@@ -1,3 +1,9 @@
+## 2026-11-09 — onPlanPublished → functions/fitness
+
+- `planPublished.js` + Test + YAML-Texte; Export in `functions/fitness/index.js`.
+- SOT/Deploy: Codebase `fitness`. Strava bleibt Fitness-PWA-only (nicht Plan/Coach).
+- plan-dev `functions/` geleert → `MIGRATED.md`.
+
 ## 2026-11-09 — Docs: Coach-Mount klar
 
 - README/AGENTS: Sessions-Python gehört zum Coach-Mount, Inbox bleibt coach-dev.
