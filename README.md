@@ -1,6 +1,13 @@
 # Gemeinsames VitalOS Node-Backend
 
-Kanonischer Entwicklungsstand: `~/dev/backend`, Branch `dev`.
+> **Nicht Coach-:9150-SOT.** Die Coach-HTTP-API (Catalog/Inbox/`fitness.api`,
+> embedded Relax, Coach-SPA) lebt ausschließlich in
+> `~/dev/coach-dev/server.py` (`coach-api.service`, Port **9150**). Diesen Tree
+> nicht als zweites Coach-API-Zuhause editieren oder dorthin „zurück“ spiegeln.
+> Kein Pflicht-Umzug nach coach-dev — hier bleiben Node/Hono + Cloud Functions.
+> Coach-Fokus: `~/dev/coach-dev/FOCUS.md`, `~/dev/coach-dev/docs/COACH-SERVER.md`.
+
+Kanonischer Entwicklungsstand für **Node/Functions**: `~/dev/backend`, Branch `dev`.
 
 - `server.mjs`, `server/`, Runtime-Module: bisheriges Fitness-Hono-Backend.
 - `functions/fitness`: Fitness Cloud Functions, Codebase `fitness`.
