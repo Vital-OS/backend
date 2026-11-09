@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { OMEGA3_KEYS, OMEGA3_RULES, normalizeOmega3, omega3Coverage } from '../src/shared/config/omega3.mjs';
 import { DACH, MICRO_KEYS, getStatus } from '../src/shared/config/dach.mjs';
-import { scanToMeal, scaleMeal } from '../src/client/lib/mealDetails.js';
+import { scanToMeal, scaleMeal } from '../../../fuel-dev/src/client/lib/mealDetails.js';
 
 test('omega recognition keeps unknown separate from zero and never converts ALA to EPA', () => {
   assert.deepEqual(normalizeOmega3({ omega3_ala_mg: 2500 }), { omega3_ala_mg: 2500 });

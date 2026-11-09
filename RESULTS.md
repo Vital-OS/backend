@@ -1,3 +1,8 @@
+## 2026-11-09 — fuel shared ohne Symlink
+
+- `fuel/src/shared` ist echte SOT (nicht mehr Link auf fuel-dev).
+- Frontend: `#shared` + Re-Export-Stubs; Deploy synct Shared aus Backend.
+
 ## 2026-11-09 — Frontend ohne Backend-Symlinks
 
 - `*-dev` zeigen per Pfad auf `fitness/backend` bzw. `fuel/backend`, keine Symlinks mehr.
