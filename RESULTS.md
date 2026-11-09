@@ -1,3 +1,7 @@
+## 2026-11-09 — Docs: Coach-Mount klar
+
+- README/AGENTS: Sessions-Python gehört zum Coach-Mount, Inbox bleibt coach-dev.
+
 ## 2026-11-09 — Coach mountet fitness/backend
 
 - Sessions-Python unter `fitness/backend` wird von `coach-api` als `/fitness-api` geladen.

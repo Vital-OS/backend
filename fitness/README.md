@@ -25,8 +25,9 @@ cd ~/dev/backend/fitness && python3 -m backend serve
 | Coach-HTTP `:9150` | `~/dev/coach-dev/server.py` |
 | Fitness-PWA | `~/dev/fitness-dev` |
 
-Coach-:9150 und dieses Python-`backend/` sind **verschiedene** Stacks.
-Details Ownership: `~/dev/coach-dev/docs/OWNERSHIP-MAP.md`.
+Zwei FastAPI-Welten auf demselben Coach-Prozess:
+`fitness.api` (Inbox, coach-dev) ≠ dieses `backend`-Paket (`/fitness-api`).
+Details: `~/dev/coach-dev/docs/OWNERSHIP-MAP.md`.
 
 ## Coach-Mount
 

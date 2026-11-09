@@ -2,11 +2,14 @@
 
 Entwicklung auf `dev`, abgeschlossene Änderungen committen. Keine automatische Veröffentlichung oder Deploys.
 
-> **Coach-API nicht hier.** Coach-Laufzeit-SOT = `~/dev/coach-dev/server.py`
-> `:9150`. Dieses Repo = Node/Hono + Fitness-/Journal-Functions +
-> TaskChampion-CORS-Proxy — nicht die Coach-Keepers/Inbox-API.
+> **Coach-Inbox nicht hier.** Keepers/`fitness.api`/Catalog-UI = `coach-dev`
+> (`server.py` :9150). Dieses Repo = Node/Hono + Functions + TC-Proxy **plus**
+> Sessions-Python (`fitness/backend`, von Coach unter `/fitness-api` gemountet)
+> und Fuel-Python (`fuel/backend`).
 
-Node-Backend-SOT für den Fitness-Hono-Server, Fitness-/Journal-Functions und TaskChampion-CORS-Proxy. Frontend-Views/Build-Tools bleiben in Fitness/Journal. Python-Pakete: `fitness/backend/`, `fuel/backend/`. Mutable Nutzerdaten nicht hierher kopieren. Ports, Firebase-Codebase-Namen und Datenpfade erhalten. Alte Servicepfade sind Kompatibilität; laufende Dienste nicht neu starten.
+Node-SOT: Hono, Fitness-/Journal-Functions, TaskChampion-CORS-Proxy.
+Python-SOT: `fitness/backend/`, `fuel/backend/`. Frontend bleibt in `*-dev`.
+Mutable Nutzerdaten nicht hierher. Kein Dienst-Restart ohne Freigabe.
 
 Catalog/KB (Exercises+Muscles, Inbox-Gate): siehe `fitness/CATALOG.md` — SOT ist
 `~/dev/fitness` + `coach-dev`, nicht dieses Repo.
