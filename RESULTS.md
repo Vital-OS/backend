@@ -87,3 +87,7 @@ Der Smart-Log-Prompt übernimmt vom Nutzer genannte Makros unverändert. Modellw
 `functions/fitness/index.js:getOpenHabitsToday` berücksichtigt jetzt nur offene, aktive, sichtbare User-Habits. Versteckte bzw. mit `systemTracker` markierte Spiegel-Einträge aus Fitness, Fuel und Relax erzeugen keine Habit-Erinnerungen. Syntax geprüft, keine Tests ausgeführt; Function wurde nicht deployt. Emulator-/Functionstest und Owner-Release-Gate bleiben offen.
 
 ---
+
+## 2026-11-09 — anatomy-kb nach shared Backend
+- SOT: `fitness/anatomy-kb/` (nicht coach-dev).
+- Symlinks: coach-dev + fitness-dev → hierher; systemd PYTHONPATH + `bin/anatomy-agent`.

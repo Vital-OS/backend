@@ -9,6 +9,7 @@ const path = require("path");
 const strava = require("./strava.js");
 const clientWorkout = require("./clientWorkout.js");
 const pushPrefs = require("./pushPrefs.js");
+const { shouldNotifyPlanPublished, planPushContent } = require("./planPublished.js");
 const { coverageScoresFromDashboard } = require("./coverageWindow.js");
 const { NOTIFICATIONS, renderTemplate } = require("./texts.js");
 
@@ -30,6 +31,7 @@ const REMINDER_TYPES = {
   pplRatio: true,
   restday: true,
   clientWorkout: true,
+  plan: true,
 };
 
 // Kanonische Muscle-Group-IDs für den Coverage-Alert. Bewusst hier
@@ -451,6 +453,30 @@ exports.onCoachFeedback = functions
 
     const text = notificationText("coachFeedback");
     return sendReminder(uid, tokens, text.title, newData.coachFeedback.substring(0, 100), text.link);
+  });
+
+// Coach stellt einem Klienten einen Trainingsplan bereit (oder erneut bereit):
+// Push an die Geräte des Klienten. Entwürfe, eigene Pläne und unveränderte
+// Updates lösen nichts aus — nur ein neuer publishedAt-Stand.
+exports.onPlanPublished = functions
+  .region("europe-west1")
+  .firestore.document("fitness/{uid}/macrocycles/{cid}")
+  .onWrite(async (change, context) => {
+    const { uid } = context.params;
+    const after = change.after.data();
+    if (!shouldNotifyPlanPublished(uid, change.before.data(), after)) return null;
+
+    const pushDoc = await getFirestore().collection("fitness").doc(uid).collection("settings").doc("push").get();
+    const stored = pushDoc.data() || {};
+    const pushData = stored.apps?.fitness || {};
+    if (!pushData.enabled || getEnabledTypes(pushData).plan === false) return null;
+
+    const tokens = normalizeTokens(pushData);
+    if (tokens.length === 0) return null;
+
+    const content = planPushContent(after);
+    const text = notificationText(content.type, content.vars);
+    return sendReminder(uid, tokens, text.title, text.body, text.link, "plan-published");
   });
 
 // ── Klienten-Workout → Push an den Coach ─────────────────────────────────

@@ -38,6 +38,16 @@ coachFeedback:
   link: "/?tab=session"
   # body ist dynamisch (Feedback-Text selbst) — kein Template hier
 
+planPublished:
+  title: "Neuer Trainingsplan"
+  body: "Dein Coach hat „{plan}“ für dich bereitgestellt."
+  link: "/"
+
+planUpdated:
+  title: "Trainingsplan aktualisiert"
+  body: "Dein Plan „{plan}“ wurde aktualisiert ({detail})."
+  link: "/"
+
 # Klienten-Workout → Push an den Coach (functions/clientWorkout.js).
 # Platzhalter: {name} Vorname des Klienten, {details} "Art · Dauer", {date} Session-Datum, {minutes}.
 # Bewusst ohne Notizen/Gewichte/Übungsnamen — die Meldung steht auf dem Sperrbildschirm.
