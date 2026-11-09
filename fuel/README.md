@@ -19,7 +19,6 @@ node ~/dev/backend/fuel/server.mjs
 
 # Python (Poetry-Projektroot = fuel/backend)
 poetry -P ~/dev/backend/fuel/backend run uvicorn backend.api.main:app --host 127.0.0.1 --port 4000
-# oder aus fuel-dev (Symlink backend → hier)
 ```
 
 **Nicht** Coach-:9150 — Coach-API bleibt `coach-dev`.

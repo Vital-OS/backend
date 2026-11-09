@@ -7,7 +7,7 @@ After=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=%h/dev/fitness-dev
+WorkingDirectory=%h/dev/backend/fitness
 Environment=PYTHONUNBUFFERED=1
 ExecStart=/usr/bin/python3 -m backend serve
 Restart=on-failure

@@ -1,4 +1,4 @@
-"""Fitness-Backend CLI: `python3 -m backend serve | sync ...` (vom Repo-Root aus)."""
+"""Fitness-Backend CLI: `python3 -m backend serve | sync ...` (cwd: ~/dev/backend/fitness)."""
 from __future__ import annotations
 
 from typing import Optional

@@ -1,9 +1,11 @@
 # backend/ — Fitness-Backend (neu)
 
 Schlankes Python-Backend für die Webapp und die Coach-Arbeit: FastAPI + Firestore-Sync + Desktop-Meldungen.
-Läuft standalone vom Repo-Root aus (`~/fitness-dev`), Ziel-Port **9150**, bindet nur auf `127.0.0.1`.
+SOT: `~/dev/backend/fitness/backend`. Start vom Parent (`~/dev/backend/fitness`),
+Ziel-Port **9150**, nur `127.0.0.1`. Coach-:9150 ist ein anderer Stack (`coach-dev`).
 
 ```
+cd ~/dev/backend/fitness
 python3 -m backend serve [--port N]       # API (JSON unter /api, Doku unter /docs)
 python3 -m backend sync pull sessions     # Firestore → lokal (einmalig); --clients --notify --dry-run
 python3 -m backend sync run               # Daemon (on_snapshot) mit Reconnect; --notify --dry-run --duration N

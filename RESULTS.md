@@ -1,3 +1,7 @@
+## 2026-11-09 — Frontend ohne Backend-Symlinks
+
+- `*-dev` zeigen per Pfad auf `fitness/backend` bzw. `fuel/backend`, keine Symlinks mehr.
+
 ## 2026-11-09 — Python-Backends absorbiert
 
 - `fitness-dev/backend` → `fitness/backend/` (SOT); Frontend hält Symlink.

@@ -15,8 +15,6 @@ Start Python (vom Parent dieses Ordners, Package-Name `backend`):
 
 ```bash
 cd ~/dev/backend/fitness && python3 -m backend serve
-# oder aus fitness-dev (Symlink backend → hier):
-cd ~/dev/fitness-dev && python3 -m backend serve
 ```
 
 ## Nicht hier (Verwechslungen)
