@@ -1,3 +1,7 @@
+## 2026-11-09 — CATALOG: Yuhonas = Vendor JSON, kein YAML-Dump
+
+- Bulk-Rohstoff-Zeile: `unreviewed_yuhonas.yml` → `vendor/free-exercise-db/dist/exercises.json`.
+
 ## 2026-11-09 — onPlanPublished → functions/fitness
 
 - `planPublished.js` + Test + YAML-Texte; Export in `functions/fitness/index.js`.

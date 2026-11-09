@@ -10,7 +10,7 @@ Es gibt nur **eine** coach-approved Übungs-DB: `kb/exercises` (plus `kb/muscles
 
 | Schicht | Rolle |
 |---|---|
-| **Bulk-Rohstoff** | `unreviewed_wger.yml` + `unreviewed_yuhonas.yml` in `kb/exercises/` (Summe wger+yuhonas) — zu viel auf einmal fürs Gate |
+| **Bulk-Rohstoff** | `unreviewed_wger.yml` + Vendor `free-exercise-db/dist/exercises.json` (yuhonas) — zu viel auf einmal fürs Gate; Session/Plan: Yuhonas zusätzlich Runtime-Mirror |
 | **App-Default (jetzt)** | Original-**Yuhonas** wie auf Git (Pin/CDN) — Verbandspflaster für stabilen Übungsbetrieb, bis die KB feature-dicht ist |
 | **Gate** | `kb/inbox/` — nur Coach; Bulk erst `approved`, wenn enhanced und app-feature-gerecht |
 | **Expert-Brain** | Freigegebene YAMLs in `kb/exercises/` — Frontend-**Build** verbaut sie als JS |
