@@ -1,3 +1,9 @@
+## 2026-11-09 — Catalog-Pointer unter fitness/
+
+- `fitness/README.md` + `fitness/CATALOG.md`: Catalog=KB, Inbox-Gate, Yuhonas als
+  App-Default-Pflaster; SOT-Pfade zu `~/dev/fitness` / `coach-dev`. Keine YAML-
+  Kopie in backend. README/AGENTS verlinken darauf.
+
 ## 2026-11-08 — Functions package-lock.json versioniert
 
 `functions/fitness/package-lock.json` und `functions/journal/package-lock.json` in den Tree aufgenommen (waren untracked; Deploy/CI-Reproduzierbarkeit).
