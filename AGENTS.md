@@ -3,12 +3,12 @@
 Entwicklung auf `dev`, abgeschlossene Änderungen committen. Keine automatische Veröffentlichung oder Deploys.
 
 > **Coach-Inbox nicht hier.** Keepers/`fitness.api`/Catalog-UI = `coach-dev`
-> (`server.py` :9150). Dieses Repo = Node/Hono + Functions + TC-Proxy **plus**
-> Sessions-Python (`fitness/backend`, von Coach unter `/fitness-api` gemountet)
-> und Fuel-Python (`fuel/backend`).
+> (`server.py` :9150). Dieses Repo = Node/Hono + Functions + TC-Proxy
+> und Fuel-Python (`fuel/backend`). Sessions-Python + anatomy-kb = **coach-dev**.
 
 Node-SOT: Hono, Fitness-/Journal-Functions, TaskChampion-CORS-Proxy.
-Python-SOT: `fitness/backend/`, `fuel/backend/`. Frontend bleibt in `*-dev`.
+Python hier: nur `fuel/backend/`. Sessions: `~/dev/coach-dev/fitness-backend/backend`
+(Coach `/fitness-api`). Anatomy: `~/dev/coach-dev/anatomy-kb`. Frontend in `*-dev`.
 Mutable Nutzerdaten nicht hierher. Kein Dienst-Restart ohne Freigabe.
 
 Catalog/KB (Exercises+Muscles, Inbox-Gate): siehe `fitness/CATALOG.md` — SOT ist

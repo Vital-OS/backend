@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# anatomy-agent — moved to coach-dev; thin wrapper
+set -euo pipefail
+exec "$HOME/dev/coach-dev/bin/anatomy-agent" "$@"

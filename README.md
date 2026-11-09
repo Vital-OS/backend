@@ -16,11 +16,10 @@ Kanonischer Entwicklungsstand für **Node/Functions**: `~/dev/backend`, Branch `
 - `scripts/tc-cors-proxy.mjs`: TaskChampion-CORS-Proxy, unveränderte Ports/Origins.
 - `bin/vos-backend [start|tc-proxy]`: lokaler Einstieg.
 
-Python-Pakete liegen **mit** im Repo: `fitness/backend/` (Sessions/sync/notifier)
-und `fuel/backend/` (Fuel Poetry/FastAPI). Coach mountet `fitness/backend` unter
-`/fitness-api` (`COACH_FITNESS_BACKEND_ROOT`). Inbox/Catalog/`fitness.api` bleiben
-in `coach-dev` — nicht hier editieren. Frontend-Repos zeigen per Pfad hierher
-(kein Ordner-Symlink).
+Python: `fuel/backend/` (Fuel Poetry/FastAPI) bleibt hier. Sessions-Python
+und anatomy-kb liegen unter **`~/dev/coach-dev`** (`fitness/backend`,
+`anatomy-kb`); `fitness/` hier ist nur Pointer — siehe
+[`fitness/README.md`](fitness/README.md). Inbox/Catalog/`fitness.api` = coach-dev.
 
 **Catalog/KB:** nicht in diesem Repo. Pointer + Ist-Modell unter
 [`fitness/CATALOG.md`](fitness/CATALOG.md) (Daten-SOT `~/dev/fitness`, Tools

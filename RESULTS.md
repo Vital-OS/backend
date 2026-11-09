@@ -1,3 +1,13 @@
+## 2026-11-09 — deps: minor/patch Upgrades
+
+- ncu --target minor; Age-sichere Pins (vite/rolldown); packageManager pnpm@11.3.0.
+
+## 2026-11-09 — Sessions-Python / anatomy-kb → Coach
+
+- `fitness/backend` und `fitness/anatomy-kb` aus diesem Repo entfernt.
+- `fitness/` nur noch Pointer-Docs; SOT: `~/dev/coach-dev/fitness-backend`, `~/dev/coach-dev/anatomy-kb`.
+- Node/Functions unverändert. Kein Dienst-Restart.
+
 ## 2026-11-09 — Node Tooling (Biome/knip/engines/smoke)
 
 - `engines.node: >=22.13`, Scripts `tooling:biome|knip|check`.

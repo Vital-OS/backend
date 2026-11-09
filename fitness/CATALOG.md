@@ -41,5 +41,6 @@ Live-Zählung (2026-11-09, Submodul-Checkout): ~95 Exercise-YAMLs, ~12 Inbox-Dra
 
 ## Dieses Backend-Repo
 
-Hier nur Node/Hono + `functions/fitness`. Keine zweite Catalog-Kopie anlegen.
+Hier nur Node/Hono + `functions/fitness` (Ordner `fitness/` = Pointer).
+Sessions-Python: `~/dev/coach-dev/fitness-backend/backend`. Keine zweite Catalog-Kopie.
 Siehe [`README.md`](README.md).
