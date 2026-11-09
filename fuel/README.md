@@ -9,7 +9,7 @@ Stand: 2026-11-09.
 | Fastify Node (`server.mjs`, Sync/Push) | `fuel/` (dieser Ordner) |
 | **Shared** (DACH/Omega3/utils) | `fuel/src/shared/` — SOT, echte Dateien |
 | **Python** (Poetry/Alembic/FastAPI) | `fuel/backend/` |
-| Frontend | `~/dev/fuel-dev` (Vite/`#shared` → hierher; Stubs unter `fuel-dev/src/shared`) |
+| Frontend | `~/dev/fuel-dev` (relative `src/shared/`-Stubs → hierher) |
 
 ```bash
 # Node
