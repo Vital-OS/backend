@@ -1,8 +1,8 @@
 # Gemeinsamer Node-Backend-Owner
 
-Kanonisch ist jetzt `~/dev/backend/`; siehe README.md und AGENTS.md. Der ursprüngliche Name `fitness-backend` beschreibt nur den übernommenen Hono-Bestand.
+Kanonisch ist jetzt `~/dev/backend/`; siehe README.md und AGENTS.md. Remote: `nimmsel23/backend` (ex-`fitness-backend`).
 
-# CLAUDE.md — fitness-backend
+# CLAUDE.md — backend
 
 Backend (Node), aus `~/dev/fitness-dev/CLAUDE.md` ausgelagert (Stand 2026-11-04). Das Modul-Repo `~/dev/fitness-dev` liefert Daten/Frontend; dieser Code läuft nur hier. Layout und Pfad-Auflösung: siehe `package.json`/`server.mjs`.
 

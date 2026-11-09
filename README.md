@@ -26,7 +26,7 @@ in `coach-dev` — nicht hier editieren. Frontend-Repos zeigen per Pfad hierher
 [`fitness/CATALOG.md`](fitness/CATALOG.md) (Daten-SOT `~/dev/fitness`, Tools
 `coach-dev/fitness/catalog/`, App-Default Yuhonas = Pflaster).
 
-Das Repo übernimmt die Historie von `fitness-backend`; dessen Remote bleibt vorerst erhalten. Es wurde nichts gepusht oder deployed. Der alte Checkout `~/dev/fitness-backend` bleibt unverändert als Startpfad für bereits konfigurierte Dienste erhalten; die Frontend-Dev-Starts verwenden künftig dieses Repo. Die identischen Functions-Quellen und Paket-Manifeste wurden aus den Frontend-Checkouts entfernt. Dort bleiben lediglich unbearbeitete Lockfiles, lokale Deploy-Konfiguration und Installationsreste bis zur späteren Bereinigung erhalten. Zukünftige Backend-Edits ausschließlich hier.
+GitHub-Remote: `nimmsel23/backend` (2026-11-09 umbenannt von `fitness-backend`; GitHub redirected die alte URL). Kanonischer Checkout: `~/dev/backend`. Frontend-Dev-Starts zeigen hierher. Zukünftige Backend-Edits ausschließlich hier.
 
 Firebase-Codebase-Namen und Funktionsnamen bleiben erhalten. `firebase.json` dieses Repos besitzt die Functions-Deployments; Frontend-Manifeste nur Hosting. Ein gemeinsamer HTTP-Server aus allen Functions ist noch kein Teil dieser Quellzusammenführung.
 
