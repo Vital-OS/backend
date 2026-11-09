@@ -1,4 +1,5 @@
-- [ ] Emulator-Gruennachweis Mo 13:00: analyzeSmartLog Ende gruen (nach Deploy 5f2f694)
+- [ ] Emulator-Gruennachweis: analyzeSmartLog Ende gruen (Deploy 5f2f694 live seit 2026-11-08T21:17Z; Git/Deploy-Lane = Betta, Owner 2026-11-09)
+- [x] Deploy-Gate: nicht mehr CEO-Einzelticket — Betta uebernimmt Functions-Deploy/Push (Alpha baut nur)
 - [ ] Übungserkennung im Emulator mit Freitext-Fällen abnehmen: nur genannte
   Übungen/Sätze übernehmen, Vorschau bearbeiten, gespeicherte Fitness-Session
   im Fitness-Modul wieder öffnen. Keine Tests, kein Build oder Deploy wurden
