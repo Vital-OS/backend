@@ -5,3 +5,7 @@ node_modules/
 .env.*
 .firebase/
 *.log
+
+__pycache__/
+*.pyc
+.venv/

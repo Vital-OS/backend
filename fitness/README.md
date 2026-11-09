@@ -1,26 +1,31 @@
-# fitness — Hinweisordner im Node-Backend
-
-Dieser Pfad dokumentiert, **was Fitness-Backend hier ist und was nicht**.
-Kein Python-Catalog, keine KB-YAML-Kopie.
+# fitness — Domäne im gemeinsamen Backend
 
 Stand: 2026-11-09.
 
-## Was in `~/dev/backend` zu Fitness gehört
+## Hier im Repo
 
-| Stück | Ort in diesem Repo |
+| Stück | Ort |
 |---|---|
 | Hono-Dev-Server (`server.mjs`, Runtime) | Repo-Root |
 | Cloud Functions Codebase `fitness` | `functions/fitness/` |
-| Deploy-/Unit-Hinweise | `deploy/`, `firebase.json` |
+| **Python-Paket** (sync/notifier/pusher/api/cli) | `fitness/backend/` |
+| Catalog-Hinweis | [`CATALOG.md`](CATALOG.md) |
 
-## Was **nicht** hier liegt (häufige Verwechslung)
+Start Python (vom Parent dieses Ordners, Package-Name `backend`):
 
-| Stück | Tatsächliche SOT |
+```bash
+cd ~/dev/backend/fitness && python3 -m backend serve
+# oder aus fitness-dev (Symlink backend → hier):
+cd ~/dev/fitness-dev && python3 -m backend serve
+```
+
+## Nicht hier (Verwechslungen)
+
+| Stück | SOT |
 |---|---|
-| Catalog = KB (Exercises + Muscles + Inbox-Gate) | Daten: `~/dev/fitness` → Coach-Submodul `fitness/catalog/kb` |
-| Catalog-Python (`coach catalog`) | `~/dev/coach-dev/fitness/catalog/` |
-| Coach-/Prod-HTTP `:9150` (Inbox, Sessions, Workouts) | `~/dev/coach-dev/server.py` (`coach-api.service`) |
+| Catalog = KB (Exercises + Muscles + Inbox) | Daten `~/dev/fitness`; Tools `coach-dev/fitness/catalog/` |
+| Coach-HTTP `:9150` | `~/dev/coach-dev/server.py` |
 | Fitness-PWA | `~/dev/fitness-dev` |
 
-Ausführlich: `~/dev/coach-dev/docs/OWNERSHIP-MAP.md` und
-[`CATALOG.md`](CATALOG.md) in diesem Ordner.
+Coach-:9150 und dieses Python-`backend/` sind **verschiedene** Stacks.
+Details Ownership: `~/dev/coach-dev/docs/OWNERSHIP-MAP.md`.

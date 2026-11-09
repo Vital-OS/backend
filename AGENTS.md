@@ -6,7 +6,7 @@ Entwicklung auf `dev`, abgeschlossene Änderungen committen. Keine automatische 
 > `:9150`. Dieses Repo = Node/Hono + Fitness-/Journal-Functions +
 > TaskChampion-CORS-Proxy — nicht die Coach-Keepers/Inbox-API.
 
-Node-Backend-SOT für den Fitness-Hono-Server, Fitness-/Journal-Functions und TaskChampion-CORS-Proxy. Frontend-Views/Build-Tools bleiben in Fitness/Journal. Python-Fachlogik und mutable Nutzerdaten nicht hierher kopieren. Ports, Firebase-Codebase-Namen und Datenpfade erhalten. Alte Servicepfade sind Kompatibilität; laufende Dienste nicht neu starten.
+Node-Backend-SOT für den Fitness-Hono-Server, Fitness-/Journal-Functions und TaskChampion-CORS-Proxy. Frontend-Views/Build-Tools bleiben in Fitness/Journal. Python-Pakete: `fitness/backend/`, `fuel/backend/`. Mutable Nutzerdaten nicht hierher kopieren. Ports, Firebase-Codebase-Namen und Datenpfade erhalten. Alte Servicepfade sind Kompatibilität; laufende Dienste nicht neu starten.
 
 Catalog/KB (Exercises+Muscles, Inbox-Gate): siehe `fitness/CATALOG.md` — SOT ist
 `~/dev/fitness` + `coach-dev`, nicht dieses Repo.

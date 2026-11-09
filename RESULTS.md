@@ -1,3 +1,9 @@
+## 2026-11-09 — Python-Backends absorbiert
+
+- `fitness-dev/backend` → `fitness/backend/` (SOT); Frontend hält Symlink.
+- `fuel-dev/backend` → `fuel/backend/` (SOT neben Node); Frontend hält Symlink.
+- Coach-:9150 unverändert in `coach-dev`.
+
 ## 2026-11-09 — Fuel-Node nach backend/fuel
 
 - Ehem. `~/dev/fuel-backend` nach `fuel/` gezogen; Compat-Symlink `~/dev/fuel-backend` → `backend/fuel`.
