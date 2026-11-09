@@ -1,3 +1,9 @@
+## 2026-11-09 — Fuel-Node nach backend/fuel
+
+- Ehem. `~/dev/fuel-backend` nach `fuel/` gezogen; Compat-Symlink `~/dev/fuel-backend` → `backend/fuel`.
+- Codex-Worktree `fuel-backend-supplement-scope` entfernt; Checkout archiviert.
+- `aos-fuel-dev.service` WD → `%h/dev/backend/fuel`.
+
 ## 2026-11-09 — Catalog-Pointer unter fitness/
 
 - `fitness/README.md` + `fitness/CATALOG.md`: Catalog=KB, Inbox-Gate, Yuhonas als

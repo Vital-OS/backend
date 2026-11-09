@@ -11,6 +11,7 @@ Kanonischer Entwicklungsstand für **Node/Functions**: `~/dev/backend`, Branch `
 
 - `server.mjs`, `server/`, Runtime-Module: bisheriges Fitness-Hono-Backend.
 - `functions/fitness`: Fitness Cloud Functions, Codebase `fitness`.
+- `fuel/`: Fuel Fastify-Node (ehem. `~/dev/fuel-backend`) — Sync/Push/server.mjs.
 - `functions/journal`: Journal Cloud Functions, Codebase `journal`.
 - `scripts/tc-cors-proxy.mjs`: TaskChampion-CORS-Proxy, unveränderte Ports/Origins.
 - `bin/vos-backend [start|tc-proxy]`: lokaler Einstieg.
