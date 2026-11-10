@@ -1,3 +1,0 @@
-#!/bin/bash
-# Coach owns its dependencies; no VitalOS parent symlink repair is needed.
-exit 0

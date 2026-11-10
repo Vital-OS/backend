@@ -14,7 +14,8 @@ from typing import Any
 
 import requests
 
-KLIENTEN_ROOT = Path.home() / "Klienten"
+from fitness.paths import KLIENTEN_DIR as KLIENTEN_ROOT
+
 API_BASE = "http://127.0.0.1:9150"
 
 

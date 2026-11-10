@@ -7,8 +7,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-# ── Repo-Root ─────────────────────────────────────────────────────────────────
-REPO_ROOT = Path(__file__).resolve().parent.parent
+# ── Roots ─────────────────────────────────────────────────────────────────────
+PACKAGE_ROOT = Path(__file__).resolve().parent          # …/backend/fitness
+BACKEND_ROOT = PACKAGE_ROOT.parent                      # …/backend (fitness/fuel/…)
+REPO_ROOT = BACKEND_ROOT.parent                         # …/coach-dev
 
 # ── AOS User-Store ────────────────────────────────────────────────────────────
 _uid_file  = Path.home() / ".aos" / "users" / ".active-uid"
@@ -31,7 +33,22 @@ def sqlite_db(uid: str | None = None) -> Path:
     return sessions_dir(uid) / "training_history.sqlite"
 
 # ── Klienten ──────────────────────────────────────────────────────────────────
-KLIENTEN_DIR  = Path.home() / "Klienten"
+# SOT: ~/.local/Klienten (wie Coach-Server). ~/Klienten oft alter Symlink.
+def resolve_klienten_dir() -> Path:
+    for key in ("CLIENTS_ROOT", "KLIENTEN_DIR"):
+        raw = os.getenv(key)
+        if raw:
+            return Path(raw).expanduser().resolve()
+    local = Path.home() / ".local" / "Klienten"
+    if local.is_dir():
+        return local.resolve()
+    legacy = Path.home() / "Klienten"
+    if legacy.exists():
+        return legacy.resolve()
+    return local
+
+
+KLIENTEN_DIR = resolve_klienten_dir()
 KLIENTEN_SKIP = frozenset({
     "default", "kb", "_registry", "_entries",
     "_template", "_templates", "buchhaltung",

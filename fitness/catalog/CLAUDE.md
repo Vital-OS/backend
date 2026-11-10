@@ -507,14 +507,15 @@ teure Neu-Ladungen/Rebuilds zu vermeiden). Das ist eine andere Funktion als
 aber Listenfelder für neue Katalog-Seeds) — bei "Quellen zusammenführen"-
 Anfragen zuerst klären, welche der beiden gemeint ist.
 
-**Fuzzy-Match-Falle:** `_best_match()` in `source_merge.py` nutzt
-`rapidfuzz.fuzz.token_set_ratio` mit `min_score=86` — zu strikt für
-wger-generische vs. yuhonas-geräte-präfixierte Namen (z.B. "Walking Lunges"
-vs. "Barbell/Bodyweight/Dumbbell Walking Lunge" scored nur 68–74). Das ist der
-Hauptgrund, warum die meisten Inbox-Drafts nur eine der beiden Quellen haben,
-nicht ein Bug in der Aufruf-Kette. Threshold-Senkung wurde noch nicht
-evaluiert (Risiko: False Positives bei unterschiedlichen Übungen mit
-ähnlichem Namen).
+**Verlinkung wger ↔ yuhonas:** Auto-Link nur noch per **expliziter ID**
+(`wger_id` / `yuhonas_id` / `external_ids` / `source_selection` / `wger_N`-
+Filename) oder **exaktem normalisierten Namen**. Fuzzy-Treffer
+(`find_source_entries` → `*_candidate`, Score ≥ 80) sind nur Vorschläge zur
+manuellen Bestätigung — nie stilles Ownership. Alias-Expansion läuft nur vom
+per ID geladenen Record, nie via `resolve_query(display_name)` (sonst erbte
+z.B. „Klimmzug im Obergriff" die Chin-Up-Aliase). Geräte-Präfixe
+("Walking Lunges" vs. "Barbell Walking Lunge") bleiben deshalb oft Kandidat
+statt Auto-Link — gewollt, False Positives sind teurer.
 
 ---
 

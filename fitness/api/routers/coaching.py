@@ -301,7 +301,8 @@ async def fitness_plan(request: Request, template: str = "", split: str = "", da
     else:
         params = {"template": template, "split": split, "day": day, "goal": goal}
     try:
-        result = build_plan(params)
+        allowed = {k: params[k] for k in ("template", "split", "day", "goal") if params.get(k)}
+        result = build_plan(**allowed)
         return {"ok": True, "plan": _record_to_dict(result) if dataclasses.is_dataclass(result) else result}
     except Exception as exc:
         logger.error(f"fitness_plan: {exc}")

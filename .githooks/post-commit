@@ -1,3 +1,0 @@
-#!/bin/bash
-# Coach Hosting releases run via CI or bin/coach-release. No deploy on commit.
-exit 0

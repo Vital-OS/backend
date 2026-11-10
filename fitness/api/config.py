@@ -71,7 +71,8 @@ def load_klienten_registry() -> dict[str, dict[str, str]]:
     an mehreren Stellen behoben war, während Python sie noch hatte. Geteilt
     zwischen coaching.py (/fitness/coach/profiles) und sessions.py
     (/fitness/clients), damit der Fix nicht ein drittes Mal auseinanderläuft."""
-    dir_ = Path.home() / "Klienten"
+    from fitness.paths import KLIENTEN_DIR
+    dir_ = KLIENTEN_DIR
     registry: dict[str, dict[str, str]] = {}
     if not dir_.exists():
         return registry
@@ -99,7 +100,8 @@ def _resolve_client_ref(ref: str | None) -> str | None:
     if raw in registry:
         return raw
 
-    klienten_dir = Path.home() / "Klienten"
+    from fitness.paths import KLIENTEN_DIR
+    klienten_dir = KLIENTEN_DIR
     if not klienten_dir.exists():
         return raw
 

@@ -77,44 +77,48 @@ def sync_exercises(db: Any, dry_run: bool = False) -> dict[str, int]:
 
 
 def _reviewed_external_refs(exercise_docs: list[tuple[Path, Any]]) -> dict[str, set[str]]:
-    refs: dict[str, set[str]] = {
-        "wger": set(),
-        "yuhonas": set(),
-        "names": set(),
-    }
+    """IDs die Expert/Approved bewusst übernehmen — nur die blenden Unreviewed aus.
+
+    Spiegel von `src/lib/db/shared/catalogSources.js` (supersededSourceRefs):
+    Ownership nur über wger_id / yuhonas_id / external_ids bzw. source_selection.
+    `search_aliases` sind keine Ownership — Fuzzy-Merges wie „Klimmzug an Leiste“
+    ↔ yuhonas `Pullups` dürfen die Rohquelle nicht ausblenden.
+    """
+    refs: dict[str, set[str]] = {"wger": set(), "yuhonas": set()}
     for path, doc in exercise_docs:
         if path.name.startswith("unreviewed_") or not isinstance(doc, dict):
             continue
         for exercise in doc.get("exercises", []):
             if not isinstance(exercise, dict):
                 continue
-            wger_id = exercise.get("wger_id")
-            if wger_id:
-                refs["wger"].add(str(wger_id))
-            external_ids = exercise.get("external_ids") or {}
-            if isinstance(external_ids, dict):
-                for value in _as_text_list(external_ids.get("wger")):
-                    refs["wger"].add(value)
-                for value in _as_text_list(external_ids.get("yuhonas")):
-                    refs["yuhonas"].add(value)
-            for value in _as_text_list(exercise.get("search_aliases")):
-                refs["names"].add(_norm_text(value))
+            selection = exercise.get("source_selection")
+            selection = selection if isinstance(selection, dict) else {}
+            external_ids = exercise.get("external_ids") if isinstance(exercise.get("external_ids"), dict) else {}
+
+            for source in ("wger", "yuhonas"):
+                if source in selection:
+                    if selection[source] is not None:
+                        refs[source].add(str(selection[source]))
+                    continue
+                source_id = exercise.get(f"{source}_id")
+                if source_id is not None and source_id != "":
+                    refs[source].add(str(source_id))
+                for value in _as_text_list(external_ids.get(source)):
+                    refs[source].add(value)
     return refs
 
 
 def _is_superseded_external_exercise(exercise: Any, refs: dict[str, set[str]]) -> bool:
     if not isinstance(exercise, dict):
         return False
+    if exercise.get("merged_into") or exercise.get("superseded_by"):
+        return True
     wger_id = exercise.get("wger_id")
     if wger_id and str(wger_id) in refs["wger"]:
         return True
     yuhonas_id = exercise.get("yuhonas_id")
     if yuhonas_id and str(yuhonas_id) in refs["yuhonas"]:
         return True
-    for key in ("display_name", "german", "english", "name", "exercise_id", "id"):
-        value = exercise.get(key)
-        if isinstance(value, str) and _norm_text(value) in refs["names"]:
-            return True
     return False
 
 

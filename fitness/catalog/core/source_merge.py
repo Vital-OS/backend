@@ -9,7 +9,7 @@ from fitness.catalog.core.loader import DATA_DIR, load_catalog_yaml
 from fitness.catalog.core.non_exercises import is_non_exercise, load_non_exercise_ids
 from fitness.catalog.core.muscle_normalization import normalize_exercise_muscle_list
 from fitness.catalog.core.resolver import normalize_text, GENERIC_FUZZY_TOKENS, fuzzy_candidate_allowed
-from fitness.catalog.core.resolver import build_exercise_index, find_by_id, resolve_query
+from fitness.catalog.core.resolver import build_exercise_index, find_by_id
 
 try:
     from rapidfuzz import fuzz, process
@@ -172,15 +172,13 @@ def _match_norm(value: str) -> str:
     return " ".join(_singularize(w) for w in stripped)
 
 
-# Unterhalb von AUTO_MATCH_MIN_SCORE wird nie automatisch verlinkt (Gefahr
-# falscher wger/yuhonas-Zuordnungen in Katalog-Seeds). Zwischen
-# CANDIDATE_MIN_SCORE und AUTO_MATCH_MIN_SCORE liegende Treffer sind zu
-# unsicher fuer Automatik, aber oft trotzdem der richtige Treffer (z.B.
-# wger-generischer Name vs. yuhonas-geraete-praefigierter Name, "Walking
-# Lunges" vs. "Barbell Walking Lunge" scort nur 68-74) — die werden als
-# Kandidat fuer manuelle Bestaetigung durchgereicht (siehe find_source_entries).
-AUTO_MATCH_MIN_SCORE = 86
-CANDIDATE_MIN_SCORE = 65
+# Auto-Link nur noch per exakter ID oder exaktem normalisierten Namen
+# (siehe find_source_entries). Fuzzy-Scores dienen ausschliesslich als
+# manuelle Vorschlaege. CANDIDATE_MIN_SCORE bewusst hoch: token_set/ratio
+# unter ~80 bringt zu oft Varianten (Pull-Up → Band Assisted / Scapular /
+# Weighted) oder verwandte Griffe (Obergriff → Chin-Up) als "Treffer".
+AUTO_MATCH_MIN_SCORE = 95  # Legacy-Schwelle fuer Aufrufer/Docs; Auto nutzt Exact.
+CANDIDATE_MIN_SCORE = 80
 
 
 def _best_match_scored(query: str, entries: list[dict[str, Any]]) -> tuple[dict[str, Any] | None, float]:
@@ -233,13 +231,13 @@ def _best_match(query: str, entries: list[dict[str, Any]], *, min_score: int = A
 
 
 def _candidate_queries(display_name: str, exercise_id: str | None = None, *, record: Any = None) -> list[str]:
-    """`record`: optionaler, bereits aufgeloester ExerciseRecord — spart bei
-    Batch-Aufrufern (die den Record schon aus einem einmaligen
-    build_exercise_index()-Snapshot haben, z.B. audit/source_consistency.py)
-    den teuren Rebuild des kompletten Index (~1700 Records, mehrere Sekunden)
-    UND den zusaetzlichen resolve_query()-Fuzzy-Match pro Aufruf. Ohne
-    Uebergabe unveraendertes Verhalten (Record wird wie bisher selbst
-    aufgeloest)."""
+    """Namens-Queries fuer manuelle Kandidaten (nicht fuer Auto-Link).
+
+    `record` nur per exakter `exercise_id` (oder vom Aufrufer) — nie per
+    Fuzzy-`resolve_query(display_name)`. Sonst erbt z.B. „Klimmzug im
+    Obergriff" die Aliase von „Untergriff-Klimmzug"/Chin-Up und verlinkt
+    die falsche Quelle.
+    """
     queries: list[str] = []
     seen: set[str] = set()
 
@@ -256,13 +254,8 @@ def _candidate_queries(display_name: str, exercise_id: str | None = None, *, rec
     add(display_name)
     add(exercise_id)
 
-    if record is None:
-        if exercise_id:
-            record = find_by_id(str(exercise_id), build_exercise_index())
-        if record is None and display_name:
-            resolution = resolve_query(display_name)
-            if resolution.matched and resolution.canonical_id:
-                record = find_by_id(resolution.canonical_id, build_exercise_index())
+    if record is None and exercise_id:
+        record = find_by_id(str(exercise_id), build_exercise_index())
 
     if record is not None:
         english = str(record.english or "").strip()
@@ -293,6 +286,32 @@ def _candidate_queries(display_name: str, exercise_id: str | None = None, *, rec
             add(item)
 
     return queries
+
+
+def _exact_link_queries(display_name: str, exercise_id: str | None = None) -> list[str]:
+    """Nur Aufrufer-Name + ID — keine Alias-Expansion, keine Fuzzy-Nachbarn."""
+    queries: list[str] = []
+    seen: set[str] = set()
+    for value in (display_name, exercise_id):
+        text = str(value or "").strip()
+        if not text:
+            continue
+        key = text.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        queries.append(text)
+    return queries
+
+
+def _exact_name_entry(query: str, entries: list[dict[str, Any]]) -> dict[str, Any] | None:
+    normalized_query = _norm(query)
+    if not normalized_query:
+        return None
+    for entry in entries:
+        if normalized_query in {_norm(text) for text in _candidate_texts(entry)}:
+            return entry
+    return None
 
 
 def _merged_external_id_map(wger: dict[str, Any] | None, yuhonas: dict[str, Any] | None) -> dict[str, list[Any]]:
@@ -345,6 +364,11 @@ def find_source_entries(
     wger: `unreviewed_wger.yml`; yuhonas: Vendor `free-exercise-db` JSON.
     Liefert beide roh und getrennt (`{"wger": entry|None, "yuhonas": entry|None}`).
 
+    Auto-Link-Prioritaet (eng, eindeutig):
+      1. explizite wger_id / yuhonas_id / external_ids / source_selection
+      2. exakter normalisierter Name von display_name oder exercise_id
+    Fuzzy-Treffer landen nur in `*_candidate` zur manuellen Bestaetigung.
+
     `wger_entries`/`yuhonas_entries`: optional bereits geladene Rohlisten."""
     wger_entry = None
     yuhonas_entry = None
@@ -352,7 +376,6 @@ def find_source_entries(
     yuhonas_candidate: dict[str, Any] | None = None
     wger_candidate_score = 0.0
     yuhonas_candidate_score = 0.0
-    queries = _candidate_queries(display_name, exercise_id, record=record)
 
     if wger_entries is None:
         wger_entries = _entries_from_file("unreviewed_wger.yml")
@@ -373,6 +396,15 @@ def find_source_entries(
         if record.yuhonas_id not in (None, ""):
             yuhonas_hints.append(record.yuhonas_id)
 
+    # exercise_id selbst als ID-Hinweis (wger_206 / yuhonas_Pullups), ohne Fuzzy.
+    eid = str(exercise_id or "").strip()
+    if eid.startswith("wger_"):
+        suffix = eid.removeprefix("wger_")
+        if suffix.isdigit():
+            wger_hints.append(int(suffix))
+    elif eid.startswith("yuhonas_"):
+        yuhonas_hints.append(eid.removeprefix("yuhonas_"))
+
     for hint in wger_hints:
         wger_entry = wger_entry or _find_wger_entry(wger_entries, hint)
     for hint in yuhonas_hints:
@@ -384,18 +416,22 @@ def find_source_entries(
     if "yuhonas" in selection:
         yuhonas_entry = _find_yuhonas_entry(yuhonas_entries, selection["yuhonas"])
 
-    for query in queries:
+    for query in _exact_link_queries(display_name, exercise_id):
+        if wger_entry is None and "wger" not in selection:
+            wger_entry = _exact_name_entry(query, wger_entries)
+        if yuhonas_entry is None and "yuhonas" not in selection:
+            yuhonas_entry = _exact_name_entry(query, yuhonas_entries)
+
+    # Fuzzy nur als Vorschlag — nie Auto-Link. Alias-Expansion nur vom
+    # exakt per ID geladenen Record, nicht von Namens-Nachbarn.
+    for query in _candidate_queries(display_name, exercise_id, record=record):
         if wger_entry is None and "wger" not in selection:
             cand, score = _best_match_scored(query, wger_entries)
-            if cand is not None and score >= AUTO_MATCH_MIN_SCORE and _norm(query) in {_norm(t) for t in _candidate_texts(cand)}:
-                wger_entry = cand
-            elif cand is not None and score >= CANDIDATE_MIN_SCORE and score > wger_candidate_score:
+            if cand is not None and score >= CANDIDATE_MIN_SCORE and score > wger_candidate_score:
                 wger_candidate, wger_candidate_score = cand, score
         if yuhonas_entry is None and "yuhonas" not in selection:
             cand, score = _best_match_scored(query, yuhonas_entries)
-            if cand is not None and score >= AUTO_MATCH_MIN_SCORE and _norm(query) in {_norm(t) for t in _candidate_texts(cand)}:
-                yuhonas_entry = cand
-            elif cand is not None and score >= CANDIDATE_MIN_SCORE and score > yuhonas_candidate_score:
+            if cand is not None and score >= CANDIDATE_MIN_SCORE and score > yuhonas_candidate_score:
                 yuhonas_candidate, yuhonas_candidate_score = cand, score
 
     return {

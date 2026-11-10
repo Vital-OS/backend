@@ -2,7 +2,7 @@
 
 `fitness-log console` beobachtet Klienten-Sessions/Journal lokal (watchdog). Damit
 neue Klienten-Daten aus Firestore überhaupt lokal ankommen, läuft währenddessen der
-`fitness-sync.service` (backend/: `python -m backend sync run --notify`, on_snapshot
+`fitness-sync.service` (backend/: `python -m fitness sync run --notify`, on_snapshot
 auf fitness/<uid>/sessions, user-scope). Er ersetzt seit 2026-10-16 den alten
 `fitness-firestore-daemon.service` (fitness.firestore.mirror); dessen Unit hat
 `Conflicts=` auf den alten Daemon, systemd stoppt ihn also beim Start — es schreibt

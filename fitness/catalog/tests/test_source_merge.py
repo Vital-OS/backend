@@ -7,7 +7,8 @@ from unittest import mock
 
 import yaml
 
-from fitness.catalog.core.source_merge import build_external_seed
+from fitness.catalog.core.source_merge import build_external_seed, find_source_entries
+from fitness.catalog.agent.inbox_actions import _find_yuhonas_match
 
 
 class SourceMergeTest(unittest.TestCase):
@@ -71,6 +72,32 @@ class SourceMergeTest(unittest.TestCase):
         self.assertEqual(seed["yuhonas_id"], "Incline_Dumbbell_Press")
         self.assertTrue(seed["original_description"])
         self.assertTrue(seed["instructions"])
+
+    def test_obergriff_does_not_auto_link_chin_up_aliases(self) -> None:
+        """Kein resolve_query-Alias-Erbe: Obergriff ≠ Untergriff/Chin-Up."""
+        found = find_source_entries("Klimmzug im Obergriff", None)
+        yuhonas = found.get("yuhonas")
+        wger = found.get("wger")
+        if yuhonas is not None:
+            self.assertNotEqual(yuhonas.get("yuhonas_id"), "Chin-Up")
+        if wger is not None:
+            self.assertNotEqual(wger.get("wger_id"), 152)
+
+    def test_pull_up_does_not_auto_link_variant(self) -> None:
+        """„Pull-Up" ist nicht exakt „Pullups"/Scapular — kein Auto-Link."""
+        found = find_source_entries("Pull-Up", None)
+        self.assertIsNone(found.get("yuhonas"))
+        self.assertIsNone(_find_yuhonas_match("Pull-Up"))
+
+    def test_klimmzug_an_leiste_does_not_claim_pullups(self) -> None:
+        found = find_source_entries("Klimmzug an Leiste", None)
+        self.assertEqual((found.get("wger") or {}).get("wger_id"), 821)
+        self.assertIsNone(found.get("yuhonas"))
+        self.assertIsNone(_find_yuhonas_match("Klimmzug an Leiste"))
+
+    def test_exact_yuhonas_name_still_auto_links(self) -> None:
+        found = find_source_entries("Pullups", None)
+        self.assertEqual((found.get("yuhonas") or {}).get("yuhonas_id"), "Pullups")
 
 
 if __name__ == "__main__":

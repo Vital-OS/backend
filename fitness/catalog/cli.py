@@ -932,7 +932,8 @@ def inbox_demote_cmd(
     """Schickt eine vermeintliche Expert-Datei (kb/exercises/{id}.yml) zurück
     in die Inbox zum (erneuten) Review. Gegenstück zu `approve` — für Fälle,
     in denen eine Datei nur wegen ihres Speicherorts als 'expert' galt, ohne
-    je wirklich approved worden zu sein."""
+    je wirklich approved worden zu sein. Unreviewed derselben Source-IDs
+    werden wieder sichtbar."""
     from fitness.catalog.agent.inbox_actions import demote_expert_entry
 
     try:
@@ -940,7 +941,28 @@ def inbox_demote_cmd(
     except FileNotFoundError as exc:
         console.print(f"[fail]FAIL:[/fail] {exc}")
         raise typer.Exit(code=1)
-    console.print(f"[ok]✓ Demoted -> {inbox_path.name}[/ok]")
+    console.print(f"[ok]✓ Demoted -> {inbox_path.name} (Unreviewed wieder aktiv)[/ok]")
+
+
+@inbox_app.command(name="delete-expert")
+def inbox_delete_expert_cmd(
+    exercise_id: Annotated[str, typer.Argument(help="z.B. 020 (Dateiname ohne .yml)")],
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Ohne Rückfrage löschen")] = False,
+):
+    """Löscht eine Expert-Übung. Verlinkte wger/yuhonas-Unreviewed derselben
+    Source-ID werden dadurch wieder aktiv (kein Alias-Name-Match mehr)."""
+    from fitness.catalog.agent.inbox_actions import delete_expert_entry
+
+    if not yes:
+        console.print(f"[warn]Löscht kb/exercises/{exercise_id}.yml dauerhaft.[/warn]")
+        console.print("Mit --yes bestätigen.")
+        raise typer.Exit(code=2)
+    try:
+        delete_expert_entry(exercise_id)
+    except FileNotFoundError as exc:
+        console.print(f"[fail]FAIL:[/fail] {exc}")
+        raise typer.Exit(code=1)
+    console.print(f"[ok]✓ Expert {exercise_id} gelöscht — Unreviewed wieder aktiv[/ok]")
 
 
 @inbox_app.command(name="reenrich")

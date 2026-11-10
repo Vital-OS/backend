@@ -54,7 +54,7 @@ class SourceSelectionTest(unittest.TestCase):
 
     def test_raw_search_includes_source_id_and_alternative_variants(self):
         entries = [{'yuhonas_id': 'Bench_Dips', 'display_name': 'Bench Dips'}, {'yuhonas_id': 'Dips_-_Chest_Version', 'display_name': 'Dips - Chest Version'}]
-        with patch('fitness.catalog.core.source_merge._entries_from_file', return_value=entries):
+        with patch('fitness.catalog.core.source_merge.load_yuhonas_bulk_entries', return_value=entries):
             self.assertEqual(len(search_source_entries('yuhonas', 'dips')), 2)
             self.assertEqual(search_source_entries('yuhonas', 'Chest_Version')[0]['id'], 'Dips_-_Chest_Version')
 

@@ -457,21 +457,34 @@ def _merge_source_refs(f: Path, ex: dict[str, Any]) -> None:
         ex["search_aliases"] = search_aliases
 
 
-def _find_yuhonas_match(display_name: str, min_score: float = 90.0) -> str | None:
-    """Fuzzy-Match eines Anzeigenamens gegen yuhonas-Uebungsnamen. Gibt die
-    yuhonas exercise_id (ohne "yuhonas_"-Praefix) zurueck, oder None wenn
-    keine sichere Uebereinstimmung existiert. wger und yuhonas teilen keine
-    gemeinsame ID — Name-Matching ist die einzige indirekte Bruecke."""
+def _find_yuhonas_match(display_name: str, min_score: float = 95.0) -> str | None:
+    """Strenger Namens-Match gegen yuhonas (Approve-Bruecke wger_* → Slug).
+
+    Nur exakter normalisierter Name oder sehr hoher `fuzz.ratio` (kein
+    `token_set_ratio` — der mappt „Pull-Up" grosszuegig auf Band/Scapular/
+    Weighted-Varianten). IDs bleiben die echten Verknuepfungen; das hier
+    ist nur die optionale Umbenennung der coach-facing exercise_id.
+    """
     if not display_name:
         return None
+
+    from fitness.catalog.core.source_merge import (
+        _exact_name_entry,
+        _norm,
+        load_yuhonas_bulk_entries,
+    )
+    from fitness.catalog.core.resolver import fuzzy_candidate_allowed
+
+    entries = load_yuhonas_bulk_entries()
+    exact = _exact_name_entry(display_name, entries)
+    if exact and exact.get("exercise_id"):
+        return str(exact["exercise_id"]).removeprefix("yuhonas_")
+
     try:
         from rapidfuzz import fuzz, process
     except ImportError:
         return None
 
-    from fitness.catalog.core.source_merge import load_yuhonas_bulk_entries
-
-    entries = load_yuhonas_bulk_entries()
     choices = {
         e["exercise_id"]: e.get("display_name", "")
         for e in entries
@@ -480,11 +493,16 @@ def _find_yuhonas_match(display_name: str, min_score: float = 90.0) -> str | Non
     if not choices:
         return None
 
-    match = process.extractOne(display_name, choices, scorer=fuzz.token_set_ratio)
-    if not match or match[1] < min_score:
-        return None
-    matched_id = match[2]
-    return str(matched_id).removeprefix("yuhonas_")
+    # ratio statt token_set: verhindert Teilmengen-Volltreffer auf Varianten.
+    matches = process.extract(display_name, choices, scorer=fuzz.ratio, limit=5)
+    query_norm = _norm(display_name)
+    for _name, score, matched_id in matches:
+        if score < min_score:
+            continue
+        cand_norm = _norm(choices[matched_id])
+        if fuzzy_candidate_allowed(query_norm, cand_norm):
+            return str(matched_id).removeprefix("yuhonas_")
+    return None
 
 
 def _merge_missing_source_payload(ex: dict[str, Any], display_name: str, exercise_id: str) -> dict[str, Any]:
@@ -770,6 +788,33 @@ def approve_inbox_entry(f: Path, ex: dict[str, Any]) -> str:
     return ex_id
 
 
+def _strip_exercise_from_approved_dump(exercise_id: str) -> Path | None:
+    """Entfernt eine Exercise aus approved_from_firebase.yml (Supersede-Schatten).
+
+    Sonst bleibt die Rohquelle (wger/yuhonas) unsichtbar, obwohl die Expert-
+    Datei schon weg ist.
+    """
+    dump = exercises_dir() / "approved_from_firebase.yml"
+    if not dump.exists():
+        return None
+    doc = load_yaml(dump)
+    if not isinstance(doc, dict):
+        return None
+    before = doc.get("exercises") or []
+    if not isinstance(before, list):
+        return None
+    want = str(exercise_id)
+    after = [
+        ex for ex in before
+        if not (isinstance(ex, dict) and str(ex.get("exercise_id") or ex.get("id") or "") == want)
+    ]
+    if len(after) == len(before):
+        return None
+    doc["exercises"] = after
+    dump.write_text(yaml.dump(doc, allow_unicode=True, sort_keys=False, default_flow_style=False))
+    return dump
+
+
 def demote_expert_entry(exercise_id: str) -> Path:
     """Gegenstueck zu approve_inbox_entry(): schickt eine vermeintliche
     Expert-Datei (`kb/exercises/{id}.yml`) zurueck nach `kb/inbox/inbox_{id}.yml`
@@ -779,6 +824,9 @@ def demote_expert_entry(exercise_id: str) -> Path:
     getaggt wurde (source_tier in resolver.py haengt nur an der Ordner-
     Position, kb/exercises/ vs. kb/inbox/), ohne dass tatsaechlich je ein
     approve_inbox_entry()-Aufruf stattgefunden hat.
+
+    Nach dem Demote greifen wger/yuhonas-Unreviewed derselben Source-IDs
+    wieder (kein Expert mehr im exercises/-Pool, Dump bereinigt).
     """
     detail_path = exercises_dir() / f"{exercise_id}.yml"
     if not detail_path.exists():
@@ -802,12 +850,39 @@ def demote_expert_entry(exercise_id: str) -> Path:
         yaml.dump(wrapper, allow_unicode=True, sort_keys=False, default_flow_style=False)
     )
     detail_path.unlink()
+    dump = _strip_exercise_from_approved_dump(exercise_id)
+    paths = [inbox_path, detail_path]
+    if dump:
+        paths.append(dump)
     _git_commit_paths(
-        [inbox_path, detail_path],
+        paths,
         f"chore(catalog): {exercise_id} ({display_name}) zurueck in Inbox — nie echt approved",
     )
     _rebuild_runtime_catalog()
     return inbox_path
+
+
+def delete_expert_entry(exercise_id: str) -> None:
+    """Löscht die Expert-Datei. Verlinkte Unreviewed (gleiche wger-/yuhonas-ID)
+    werden dadurch wieder aktiv — kein Alias-Name-Match mehr nötig.
+    """
+    detail_path = exercises_dir() / f"{exercise_id}.yml"
+    if not detail_path.exists():
+        raise FileNotFoundError(f"Keine Expert-Datei gefunden: {detail_path}")
+    doc = load_yaml(detail_path)
+    exercises = doc.get("exercises") or [{}]
+    ex = dict(exercises[0]) if exercises else {}
+    display_name = display_name_of(ex, exercise_id)
+    detail_path.unlink()
+    dump = _strip_exercise_from_approved_dump(exercise_id)
+    paths = [detail_path]
+    if dump:
+        paths.append(dump)
+    _git_commit_paths(
+        paths,
+        f"chore(catalog): delete expert {exercise_id} ({display_name}) — unreviewed wieder aktiv",
+    )
+    _rebuild_runtime_catalog()
 
 
 def delete_inbox_entry(f: Path, ex: dict[str, Any] | None = None) -> None:

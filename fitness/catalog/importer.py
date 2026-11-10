@@ -496,8 +496,10 @@ def reimport_exercise(query: str, *, source: str = "both") -> list[Path]:
 
                 data = json.loads(yuhonas_path.read_text(encoding="utf-8"))
                 choices = {i: item.get("name", "") for i, item in enumerate(data)}
-                match = process.extractOne(query, choices, scorer=fuzz.token_set_ratio)
-                if match and match[1] >= 70:
+                # ratio + hoher Threshold: token_set@70 war zu grosszuegig
+                # (Varianten/verwandte Griffe als „Treffer").
+                match = process.extractOne(query, choices, scorer=fuzz.ratio)
+                if match and match[1] >= 90:
                     item = data[match[2]]
                     entry = _yuhonas_entry_from_json_item(item)
                     if entry:

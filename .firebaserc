@@ -1,14 +1,1 @@
-{
-  "projects": {
-    "default": "fitness-aos"
-  },
-  "targets": {
-    "fitness-aos": {
-      "hosting": {
-        "coach": [
-          "vos-coach"
-        ]
-      }
-    }
-  }
-}
+{"projects":{"default":"fitness-aos"}}

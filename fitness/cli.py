@@ -47,7 +47,8 @@ if str(FITNESS_DEV) not in sys.path:
     sys.path.insert(0, str(FITNESS_DEV))
 ANATOMY_KB   = FITNESS_DEV / "anatomy-kb"
 KBCTL        = FITNESS_DEV / "anatomy-kb" / "kbctl"
-FITNESSCTL   = FITNESS_DEV / "fitnessctl"
+# bin/fitnessctl → real controller; repo-root fitnessctl is retired stub
+FITNESSCTL   = FITNESS_DEV / "bin" / "fitnessctl"
 
 # "catalog" ist ein Symlink auf fitness/catalog (repo-root, siehe ./catalog).
 # "-m catalog <cmd>" braucht dafür kein extra PYTHONPATH mehr — Python legt bei
@@ -301,9 +302,12 @@ def enrich_watch() -> None:
             return
         except (ProcessLookupError, ValueError):
             pidfile.unlink(missing_ok=True)
+    env = os.environ.copy()
+    env["PYTHONPATH"] = f"{FITNESS_DEV}{os.pathsep}{env['PYTHONPATH']}" if env.get("PYTHONPATH") else str(FITNESS_DEV)
     proc = subprocess.Popen(
-        [sys.executable, "-m", "catalog", "watch"],
+        [sys.executable, "-m", "fitness.catalog.cli", "watch"],
         cwd=FITNESS_DEV,
+        env=env,
         stdout=open(logfile, "a"),
         stderr=subprocess.STDOUT,
         start_new_session=True,
