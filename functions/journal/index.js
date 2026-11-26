@@ -79,6 +79,25 @@ exports.analyzeSmartLog = functions
     }
   });
 
+// VOICE-GPT: Reflexionspartner hinter #voice (journal-dev). Gleiches Tageskontingent, Kanal "voice".
+exports.voiceReflect = functions
+  .region("europe-west1")
+  .runWith({ secrets: [GEMINI_API_KEY], timeoutSeconds: 90, memory: "256MB" })
+  .https.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "login-required");
+    try {
+      require("./smart-log").assertExpectedUid(context.auth.uid, data?.expected_uid);
+      let apiKey = "";
+      try { apiKey = GEMINI_API_KEY.value() || ""; } catch { /* provider unavailable */ }
+      return await require("./voice-agent").reflect({ db: getFirestore(), uid: context.auth.uid, data: data || {}, apiKey, fetchImpl: fetch });
+    } catch (error) {
+      if (error instanceof functions.https.HttpsError) throw error;
+      console.error("Voice reflection failed", error);
+      const [code, reason] = smartLogFailure(error);
+      throw new functions.https.HttpsError(code, reason.replace(/smart_log/g, "voice"));
+    }
+  });
+
 const makeGoogleHandlers = () => {
   const col = getFirestore().collection("googleTokens");
   return createGoogleHandlers({

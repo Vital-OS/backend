@@ -313,4 +313,4 @@ async function getQuotaStatus({ db, uid, now = new Date() }) {
   });
 }
 
-module.exports = { analyze, getQuotaStatus, dayKey, validateInput, validateResult, assertExpectedUid };
+module.exports = { analyze, getQuotaStatus, dayKey, quotaPolicy, providerUsageFrom, validateInput, validateResult, assertExpectedUid };
