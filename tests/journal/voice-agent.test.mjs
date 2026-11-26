@@ -71,7 +71,7 @@ test("countWords and batch time (21:30 Vienna, DST-safe)", () => {
 test("queue is opt-in, long vs short, ignores own voice entries", async () => {
   const db = fakeDb();
   assert.equal(await queueFromJournalWrite({ db, uid: "u", entryId: "e1", after: { text: words(300), date: "2026-11-26" }, now }), "disabled");
-  db.seed("fitness/u/settings/voice", { auto: true });
+  db.seed("journal/u/settings/voice", { auto: true });
   assert.equal(await queueFromJournalWrite({ db, uid: "u", entryId: "e1", after: { text: words(300), date: "2026-11-26" }, now }), "long");
   assert.equal(db.peek("voiceQueue/u__e1").dueAt.toISOString(), "2026-11-26T12:30:00.000Z");
   assert.equal(await queueFromJournalWrite({ db, uid: "u", entryId: "e2", after: { text: words(40), date: "2026-11-26" }, now }), "short");
@@ -80,7 +80,7 @@ test("queue is opt-in, long vs short, ignores own voice entries", async () => {
 
 test("scheduler reflects long entries singly, batches short ones, stores reflections", async () => {
   const db = fakeDb();
-  db.seed("fitness/u/settings/voice", { auto: true });
+  db.seed("journal/u/settings/voice", { auto: true });
   db.seed("smartLoggingEntitlements/u", { tier: "operate", active: true, dailyLimit: 10 });
   for (const [id, n] of [["e1", 300], ["e2", 40], ["e3", 60]]) {
     db.seed(`fitness/u/journal/${id}`, { text: words(n), date: "2026-11-26" });
@@ -91,7 +91,7 @@ test("scheduler reflects long entries singly, batches short ones, stores reflect
   const res = await runAutoQueue({ db, apiKey: "k", now: later, fetchImpl: async (u, init) => { calls += 1; return ok(`Spiegel ${calls}`)(u, init); } });
   assert.equal(res.processed, 2);
   assert.equal(calls, 2);
-  assert.deepEqual(db.peek("fitness/u/voiceReflections/auto2").sourceIds, ["e2", "e3"]);
+  assert.deepEqual(db.peek("journal/u/voiceReflections/auto2").sourceIds, ["e2", "e3"]);
   assert.equal(db.peek("voiceQueue/u__e1").status, "done");
   assert.equal(await queueFromJournalWrite({ db, uid: "u", entryId: "e1", after: { text: words(300) }, now: later }), "unchanged");
 });

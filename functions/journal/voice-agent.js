@@ -1,9 +1,9 @@
 // VOICE-GPT: Reflexionspartner hinter dem Voice-Modul (journal-dev, #voice).
 // Systemprompt = voice-gpt.md (wörtlich). Zählt gegen dasselbe Tages-KI-Kontingent
 // wie der Smart Logger (Kanal "voice"). Interaktive Gespräche werden serverseitig nicht gespeichert.
-// Auto-Modus (Opt-in fitness/{uid}/settings/voice.auto): Journal-Einträge ab AUTO_WORDS Wörtern werden
+// Auto-Modus (Opt-in journal/{uid}/settings/voice.auto): Journal-Einträge ab AUTO_WORDS Wörtern werden
 // nach AUTO_QUIET_MIN Minuten Ruhe einzeln gespiegelt, kürzere einmal täglich um AUTO_BATCH_HOUR gesammelt.
-// Ergebnisse: fitness/{uid}/voiceReflections/{id}. Queue: voiceQueue/{uid}__{entryId}.
+// Ergebnisse: journal/{uid}/voiceReflections/{id}. Queue: voiceQueue/{uid}__{entryId}.
 const { readFileSync } = require("node:fs");
 const { createHash } = require("node:crypto");
 const { join } = require("node:path");
@@ -153,7 +153,7 @@ async function queueFromJournalWrite({ db, uid, entryId, after, now = new Date()
     if (existing.exists && existing.get("dueAt")) await qRef.set({ dueAt: null, status: "skipped", updatedAt: now }, { merge: true });
     return "skipped";
   }
-  const settings = await db.collection("fitness").doc(uid).collection("settings").doc("voice").get();
+  const settings = await db.collection("journal").doc(uid).collection("settings").doc("voice").get();
   if (!settings.exists || settings.get("auto") !== true) return "disabled";
   const hash = textHash(after.text);
   const existing = await qRef.get();
@@ -206,7 +206,7 @@ async function runAutoQueue({ db, apiKey, fetchImpl, now = new Date(), log = con
       }
       try {
         const { reply, usage } = await callGemini({ db, quotaRef, apiKey, fetchImpl, contents: autoContents(kind, entries), maxOutputTokens: 1024 });
-        await db.collection("fitness").doc(uid).collection("voiceReflections").add({
+        await db.collection("journal").doc(uid).collection("voiceReflections").add({
           kind, reply, sourceIds: entries.map((e) => e.id), sourceDates: [...new Set(entries.map((e) => e.date).filter(Boolean))],
           words: entries.reduce((n, e) => n + e.words, 0), model: MODEL, usage, createdAt: now, read: false,
         });
