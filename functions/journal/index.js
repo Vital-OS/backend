@@ -98,6 +98,27 @@ exports.voiceReflect = functions
     }
   });
 
+// VOICE-GPT Auto-Modus: Trigger merkt nur vor, der Zeitplan ruft Gemini (Details: voice-agent.js).
+exports.voiceQueueJournal = functions
+  .region("europe-west1")
+  .firestore.document("fitness/{uid}/journal/{id}")
+  .onWrite(async (change, context) => {
+    const { uid, id } = context.params;
+    await require("./voice-agent").queueFromJournalWrite({
+      db: getFirestore(), uid, entryId: id, after: change.after.exists ? change.after.data() : null,
+    });
+  });
+
+exports.scheduledVoiceReflections = onSchedule(
+  { schedule: "every 30 minutes", timeZone: "Europe/Vienna", region: "europe-west1", secrets: [GEMINI_API_KEY], timeoutSeconds: 540 },
+  async () => {
+    let apiKey = "";
+    try { apiKey = GEMINI_API_KEY.value() || ""; } catch { /* provider unavailable */ }
+    const result = await require("./voice-agent").runAutoQueue({ db: getFirestore(), apiKey, fetchImpl: fetch });
+    console.log("voice auto", result);
+  },
+);
+
 const makeGoogleHandlers = () => {
   const col = getFirestore().collection("googleTokens");
   return createGoogleHandlers({

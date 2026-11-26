@@ -3,14 +3,23 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 const require = createRequire(import.meta.url);
-const { reflect, validateInput, loadSystemPrompt } = require("../../functions/journal/voice-agent.js");
+const { reflect, validateInput, loadSystemPrompt, countWords, nextBatchAt, queueFromJournalWrite, runAutoQueue } = require("../../functions/journal/voice-agent.js");
 
 function fakeDb() {
   const docs = new Map();
   const ref = (...parts) => ({ path: parts.join("/"), collection(n) { return ref(...parts, n); }, doc(n) { return ref(...parts, n); } });
   const snap = (v) => ({ exists: v !== undefined, get: (k) => v?.[k], data: () => v });
+  const ref2 = (...parts) => ({ ...ref(...parts), get: async () => snap(docs.get(parts.join("/"))), set: async (v, o = {}) => docs.set(parts.join("/"), o.merge ? { ...(docs.get(parts.join("/")) || {}), ...v } : v),
+    collection(n) { return col(...parts, n); }, doc(n) { return ref2(...parts, n); } });
+  let auto = 0;
+  const col = (...parts) => ({ path: parts.join("/"), doc: (n) => ref2(...parts, n),
+    add: async (v) => { const id = `auto${++auto}`; docs.set([...parts, id].join("/"), v); return ref2(...parts, id); },
+    where: (field, op, value) => ({ limit: () => ({ get: async () => ({ docs: [...docs.entries()]
+      .filter(([k, v]) => k.split("/").length === parts.length + 1 && k.startsWith(`${parts.join("/")}/`) && v[field] instanceof Date && v[field] <= value)
+      .map(([k, v]) => ({ ref: ref2(...k.split("/")), data: () => v })) }) }) }) });
+  const real = ref;
   return {
-    collection: (n) => ref(n),
+    collection: (n) => ({ ...real(n), ...col(n) }),
     runTransaction: (fn) => fn({ get: async (d) => snap(docs.get(d.path)), set: (d, v, o = {}) => docs.set(d.path, o.merge ? { ...(docs.get(d.path) || {}), ...v } : v) }),
     peek: (p) => docs.get(p), seed: (p, v) => docs.set(p, v),
   };
@@ -48,4 +57,41 @@ test("quota exhausted blocks, provider error refunds", async () => {
   const db2 = fakeDb();
   await assert.rejects(reflect({ db: db2, uid: "u", data: base, apiKey: "k", now, fetchImpl: async () => ({ ok: false, status: 503 }) }), /provider_http_503/);
   assert.equal(db2.peek("smartLoggingQuotas/u/days/2026-11-26").used, 0);
+});
+
+const words = (n) => Array.from({ length: n }, (_, i) => `wort${i}`).join(" ");
+
+test("countWords and batch time (21:30 Vienna, DST-safe)", () => {
+  assert.equal(countWords("Heute: Training, 3x5 Kniebeugen – gut!"), 5);
+  assert.equal(nextBatchAt(new Date("2026-11-26T12:00:00Z")).toISOString(), "2026-11-26T20:30:00.000Z");
+  assert.equal(nextBatchAt(new Date("2026-11-26T21:00:00Z")).toISOString(), "2026-11-27T20:30:00.000Z");
+  assert.equal(nextBatchAt(new Date("2026-07-01T12:00:00Z")).toISOString(), "2026-07-01T19:30:00.000Z");
+});
+
+test("queue is opt-in, long vs short, ignores own voice entries", async () => {
+  const db = fakeDb();
+  assert.equal(await queueFromJournalWrite({ db, uid: "u", entryId: "e1", after: { text: words(300), date: "2026-11-26" }, now }), "disabled");
+  db.seed("fitness/u/settings/voice", { auto: true });
+  assert.equal(await queueFromJournalWrite({ db, uid: "u", entryId: "e1", after: { text: words(300), date: "2026-11-26" }, now }), "long");
+  assert.equal(db.peek("voiceQueue/u__e1").dueAt.toISOString(), "2026-11-26T12:30:00.000Z");
+  assert.equal(await queueFromJournalWrite({ db, uid: "u", entryId: "e2", after: { text: words(40), date: "2026-11-26" }, now }), "short");
+  assert.equal(await queueFromJournalWrite({ db, uid: "u", entryId: "e3", after: { text: words(400), tags: ["voice", "stop"] }, now }), "skipped");
+});
+
+test("scheduler reflects long entries singly, batches short ones, stores reflections", async () => {
+  const db = fakeDb();
+  db.seed("fitness/u/settings/voice", { auto: true });
+  db.seed("smartLoggingEntitlements/u", { tier: "operate", active: true, dailyLimit: 10 });
+  for (const [id, n] of [["e1", 300], ["e2", 40], ["e3", 60]]) {
+    db.seed(`fitness/u/journal/${id}`, { text: words(n), date: "2026-11-26" });
+    await queueFromJournalWrite({ db, uid: "u", entryId: id, after: { text: words(n), date: "2026-11-26" }, now });
+  }
+  let calls = 0;
+  const later = new Date("2026-11-26T21:00:00Z");
+  const res = await runAutoQueue({ db, apiKey: "k", now: later, fetchImpl: async (u, init) => { calls += 1; return ok(`Spiegel ${calls}`)(u, init); } });
+  assert.equal(res.processed, 2);
+  assert.equal(calls, 2);
+  assert.deepEqual(db.peek("fitness/u/voiceReflections/auto2").sourceIds, ["e2", "e3"]);
+  assert.equal(db.peek("voiceQueue/u__e1").status, "done");
+  assert.equal(await queueFromJournalWrite({ db, uid: "u", entryId: "e1", after: { text: words(300) }, now: later }), "unchanged");
 });
