@@ -13,6 +13,16 @@ const { dayKey, quotaPolicy, providerUsageFrom } = require("./smart-log");
 const MODEL = "gemini-2.5-flash";
 const CHANNEL = "voice";
 const STAGES = new Set(["stop", "submit", "struggle", "strike"]);
+// BYOK: eigener Gemini-Key des Nutzers in journal/{uid}/settings/ai.geminiKey (Owner-Rule).
+// Mit eigenem Key kein Tageskontingent, abgerechnet wird über den Key des Nutzers.
+const KEY_PATTERN = /^[A-Za-z0-9_-]{30,80}$/;
+async function userKey(db, uid) {
+  try {
+    const snap = await db.collection("journal").doc(uid).collection("settings").doc("ai").get();
+    const key = snap.exists ? String(snap.get("geminiKey") || "").trim() : "";
+    return KEY_PATTERN.test(key) ? key : "";
+  } catch { return ""; }
+}
 const MAX_CONTEXT = 16000;
 const MAX_TURN = 4000;
 const MAX_TURNS = 30;
@@ -24,6 +34,7 @@ let systemPrompt = null;
 const loadSystemPrompt = () => (systemPrompt ??= readFileSync(join(__dirname, "voice-gpt.md"), "utf8"));
 
 function validateInput(data) {
+  if (data.mode === "ping") return { mode: "ping", stage: "stop", date: "", context: "", history: [] };
   const mode = data.mode === "stack" ? "stack" : "reflect";
   if (!STAGES.has(data.stage)) throw new HttpsError("invalid-argument", "stage_invalid");
   if (typeof data.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(data.date)) throw new HttpsError("invalid-argument", "date_invalid");
@@ -77,6 +88,7 @@ async function charge(db, uid, now) {
 }
 
 async function refund(db, quotaRef) {
+  if (!quotaRef) return;
   await db.runTransaction(async (tx) => {
     const q = await tx.get(quotaRef);
     if (!q.exists) return;
@@ -84,7 +96,7 @@ async function refund(db, quotaRef) {
   });
 }
 
-async function callGemini({ db, quotaRef, apiKey, fetchImpl, contents, maxOutputTokens }) {
+async function callGemini({ db, quotaRef, apiKey, fetchImpl, contents, maxOutputTokens, thinkingBudget = 512 }) {
   let response;
   try {
     response = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
@@ -92,7 +104,8 @@ async function callGemini({ db, quotaRef, apiKey, fetchImpl, contents, maxOutput
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: loadSystemPrompt() }] },
         contents,
-        generationConfig: { temperature: 0.6, maxOutputTokens },
+        // 2.5 Flash zählt Denk-Tokens in maxOutputTokens: Denkbudget fest begrenzen, sonst drohen leere Antworten.
+        generationConfig: { temperature: 0.6, maxOutputTokens: maxOutputTokens + thinkingBudget, thinkingConfig: { thinkingBudget } },
       }),
     });
   } catch (error) {
@@ -111,10 +124,17 @@ async function callGemini({ db, quotaRef, apiKey, fetchImpl, contents, maxOutput
 
 async function reflect({ db, uid, data, apiKey, fetchImpl, now = new Date() }) {
   const input = validateInput(data);
-  if (!apiKey) throw new HttpsError("failed-precondition", "voice_provider_not_configured");
-  const quotaRef = await charge(db, uid, now);
-  const { reply, usage } = await callGemini({ db, quotaRef, apiKey, fetchImpl, contents: contentsFor(input), maxOutputTokens: input.mode === "stack" ? 4096 : 1024 });
-  return { reply, mode: input.mode, usage };
+  const own = await userKey(db, uid);
+  if (input.mode === "ping") {
+    if (!own) throw new HttpsError("failed-precondition", "voice_own_key_missing");
+    const { reply } = await callGemini({ db, quotaRef: null, apiKey: own, fetchImpl, thinkingBudget: 0, maxOutputTokens: 16,
+      contents: [{ role: "user", parts: [{ text: "Antworte nur mit: OK" }] }] });
+    return { reply, mode: "ping", ownKey: true };
+  }
+  if (!own && !apiKey) throw new HttpsError("failed-precondition", "voice_provider_not_configured");
+  const quotaRef = own ? null : await charge(db, uid, now);
+  const { reply, usage } = await callGemini({ db, quotaRef, apiKey: own || apiKey, fetchImpl, contents: contentsFor(input), maxOutputTokens: input.mode === "stack" ? 4096 : 1024 });
+  return { reply, mode: input.mode, usage, ownKey: !!own };
 }
 
 // ── Auto-Modus ─────────────────────────────────────────────────────────────
@@ -175,7 +195,6 @@ function autoContents(kind, entries) {
 
 // Geplanter Lauf: fällige Queue-Einträge je Nutzer abarbeiten.
 async function runAutoQueue({ db, apiKey, fetchImpl, now = new Date(), log = console }) {
-  if (!apiKey) return { processed: 0, reason: "no_api_key" };
   const due = await db.collection("voiceQueue").where("dueAt", "<=", now).limit(200).get();
   const byUser = new Map();
   for (const doc of due.docs) {
@@ -199,16 +218,18 @@ async function runAutoQueue({ db, apiKey, fetchImpl, now = new Date(), log = con
       }
       if (!entries.length) continue;
       entries.sort((a, b) => String(a.date).localeCompare(String(b.date)));
-      let quotaRef;
-      try { quotaRef = await charge(db, uid, now); } catch (error) {
+      const own = await userKey(db, uid);
+      if (!own && !apiKey) break;
+      let quotaRef = null;
+      if (!own) try { quotaRef = await charge(db, uid, now); } catch (error) {
         log.info?.(`voice auto: ${uid} ${error.message}`);
         break; // Kontingent leer: Rest bleibt pending für den nächsten Lauf
       }
       try {
-        const { reply, usage } = await callGemini({ db, quotaRef, apiKey, fetchImpl, contents: autoContents(kind, entries), maxOutputTokens: 1024 });
+        const { reply, usage } = await callGemini({ db, quotaRef, apiKey: own || apiKey, fetchImpl, contents: autoContents(kind, entries), maxOutputTokens: 1024 });
         await db.collection("journal").doc(uid).collection("voiceReflections").add({
           kind, reply, sourceIds: entries.map((e) => e.id), sourceDates: [...new Set(entries.map((e) => e.date).filter(Boolean))],
-          words: entries.reduce((n, e) => n + e.words, 0), model: MODEL, usage, createdAt: now, read: false,
+          words: entries.reduce((n, e) => n + e.words, 0), model: MODEL, usage, ownKey: !!own, createdAt: now, read: false,
         });
         for (const e of entries) await e.item.ref.set({ dueAt: null, status: "done", doneHash: e.hash, updatedAt: now }, { merge: true });
         processed += 1;
@@ -220,4 +241,4 @@ async function runAutoQueue({ db, apiKey, fetchImpl, now = new Date(), log = con
   return { processed };
 }
 
-module.exports = { reflect, validateInput, contentsFor, loadSystemPrompt, countWords, nextBatchAt, queueFromJournalWrite, runAutoQueue, AUTO_WORDS };
+module.exports = { reflect, userKey, validateInput, contentsFor, loadSystemPrompt, countWords, nextBatchAt, queueFromJournalWrite, runAutoQueue, AUTO_WORDS };

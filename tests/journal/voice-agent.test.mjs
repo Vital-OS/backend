@@ -95,3 +95,18 @@ test("scheduler reflects long entries singly, batches short ones, stores reflect
   assert.equal(db.peek("voiceQueue/u__e1").status, "done");
   assert.equal(await queueFromJournalWrite({ db, uid: "u", entryId: "e1", after: { text: words(300) }, now: later }), "unchanged");
 });
+
+test("own key (BYOK): no quota, own key used, ping works", async () => {
+  const db = fakeDb();
+  const own = "AIzaOwnKey_abcdefghijklmnopqrstuvwxyz0123";
+  db.seed("journal/u/settings/ai", { geminiKey: own });
+  db.seed("smartLoggingQuotas/u/days/2026-11-26", { used: 1, reserved: 0 });
+  let usedKey;
+  const fetchImpl = async (u, init) => { usedKey = init.headers["x-goog-api-key"]; return ok("OK")(u, init); };
+  const res = await reflect({ db, uid: "u", data: base, apiKey: "server", now, fetchImpl });
+  assert.equal(usedKey, own);
+  assert.equal(res.ownKey, true);
+  assert.equal(db.peek("smartLoggingQuotas/u/days/2026-11-26").used, 1);
+  assert.equal((await reflect({ db, uid: "u", data: { mode: "ping" }, apiKey: "", now, fetchImpl })).reply, "OK");
+  await assert.rejects(reflect({ db: fakeDb(), uid: "u", data: { mode: "ping" }, apiKey: "server", now, fetchImpl }), /voice_own_key_missing/);
+});
