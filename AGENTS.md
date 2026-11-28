@@ -46,3 +46,7 @@ Verbindlich fuer alle Agenten (Vibe, Claude, Codex, Gemini) in Org-Kontexten
 8. Uebersicht/Rang: `TASKRC=~/.local/state/vitalos-org/taskrc \
    ~/.org/venv/bin/python ~/aos/bin/aos door plan quadrants --json`
    (Eisenhower-Sicht Q1–Q4).
+
+## Clarity-Switch-Handoff (2026-11-28)
+
+Opt-in-Protokoll, Produkt-Release und verbleibende Quota-Testarbeit: [CLARITY-SWITCH.md](CLARITY-SWITCH.md). Observe/Operate sind keine serverseitigen Berechtigungsnachweise. Der Gesamtbericht liegt in ~/vitalos/docs/ARBEITSSTAND-2026-11-28.md. Ein historischer Deploy-Beleg ist keine neue Deploy-Freigabe.

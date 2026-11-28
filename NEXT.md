@@ -38,3 +38,8 @@
   Google-Cloud-Abrechnung abgleichen. Die veröffentlichte Standard-Preisangabe
   allein belegt weder den aktivierten Tarif noch die tatsächliche Rechnung.
   Kein Produktiv-Deploy ohne Owner-Release-Gate.
+
+## Clarity Switch — Folgearbeiten 2026-11-28
+
+- [ ] Neun alte Wochen-Quota-Fixtures gegen die aktuelle Tages-Policy erneuern; Baseline und Details in CLARITY-SWITCH.md. Keine implizite Änderung von Limit/Preis oder Entitlements.
+- [ ] Mehrstufige Clarity-Reflexion, Kontext und gemeinsames Tagesbudget fachlich abstimmen; danach echter Modell-/Produkt-Test mit geeignetem Testkonto.
