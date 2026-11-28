@@ -91,14 +91,21 @@ function validateInput(data) {
   }
   const referenceDate = isIsoDate(data.date) ? data.date : null;
   if (!referenceDate) throw new HttpsError("invalid-argument", "date_invalid");
-  return { requestId, text: data.text, date: referenceDate, tags: [...new Set(tags)], habits: habits.map((x) => x.name) };
+  if (data.framework != null && data.framework !== "clarity-switch-v1") throw new HttpsError("invalid-argument", "framework_invalid");
+  return { ...(data.framework ? { framework: data.framework } : {}), requestId, text: data.text, date: referenceDate, tags: [...new Set(tags)], habits: habits.map((x) => x.name) };
 }
 
-function promptFor({ text, date, tags, habits }) {
+function promptFor({ text, date, tags, habits, framework }) {
+  const clarity = framework === "clarity-switch-v1";
+  const reflection = clarity ? `clarity: Objekt mit genau vier kurzen Textfeldern truth, light, way und question. Nutze Clarity Switch (Truth → Light → The Way), keine vier Lebensbereiche.
+truth: Spiegle die ausdrücklich beschriebene Situation und Geschichte in höchstens zwei Sätzen. Trenne beobachtbare Tatsachen von der Interpretation des Schreibenden; beurteile die Interpretation nicht ungeprüft als wahr oder falsch.
+light: Spiegle nur ausdrücklich genannte Gefühle und Bedürfnisse. Nicht genannte innere Zustände sind unbekannt, keine Diagnosen. Gefühle sind Hinweise, kein Beweis für Wahrheit oder Unwahrheit. Keine religiöse Deutung ohne ausdrücklichen Wunsch.
+way: Genau ein kleiner nächster Schritt, wenn ausdrücklich genannt. Sonst höchstens ein vorsichtiger, als Vorschlag gekennzeichneter Schritt, der aus dem Text nachvollziehbar ist; andernfalls leer. Dieser Vorschlag ist keine bestätigte Absicht und darf nicht in planner_tasks, habits_done oder Sessions übernommen werden.
+question: Höchstens eine offene, konkrete Vertiefungsfrage zu der wichtigsten ungeklärten Stelle (Geschichte prüfen, Gefühl/Bedürfnis verstehen oder nächsten Schritt finden); sonst leer. Nicht alle Framework-Fragen auf einmal stellen. Als Clarity-Frage markierte Textteile sind KI-Fragen, keine eigenen Aussagen oder Absichten des Nutzers; daraus keine Tracker-Einträge extrahieren. Spiegeln statt bewerten, kein Motivationsspruch. Fehlende Inhalte leer lassen, nicht erfinden. Je Feld maximal 500 Zeichen.` : `daily_deposits: Objekt mit genau den Textfeldern body, business, balance und being. Fasse je Bereich in einem kurzen Satz ausschließlich ausdrücklich berichtete Ereignisse zusammen. Körper/Ernährung = body, Arbeit/Lernen = business, Beziehungen/Erholung = balance, innere Praxis = being. Nicht belegte Bereiche leer lassen; keine Diagnose oder Bewertung.`;
   return `Du extrahierst strukturierte Tracker-Daten aus einem freien Tagebuchtext. Erfinde nichts.
-Gib ausschließlich JSON mit daily_deposits, journal_entry, water_ml, meals, habits_done, fitness_sessions, relax_sessions und planner_tasks zurück.
+Gib ausschließlich JSON mit ${clarity ? "clarity" : "daily_deposits"}, journal_entry, water_ml, meals, habits_done, fitness_sessions, relax_sessions und planner_tasks zurück.
 journal_entry: knappe deutsche Zusammenfassung. Der Originaltext wird separat unverändert gespeichert.
-daily_deposits: Objekt mit genau den Textfeldern body, business, balance und being. Fasse je Bereich in einem kurzen Satz zusammen, was der Text ausdrücklich über den Tag belegt. body = Bewegung, Essen, Schlaf und körperliche Pflege; business = Arbeit, Lernen und wichtige Vorhaben; balance = Beziehungen, Erholung, Freude und Grenzen; being = Meditation, Aufmerksamkeit, innerer Zustand und persönliche Ausrichtung. Ein Ereignis nur einer passenden Hauptkategorie zuordnen. Wenn es keinen klaren Beleg für einen Bereich gibt, dessen Wert als leeren String zurückgeben. Nichts aus anderen Bereichen ableiten, keine Psychologie diagnostizieren, keine Bewertung oder Motivation ergänzen. Der Nutzer kann leere oder ungenaue Felder selbst bearbeiten.
+${reflection}
 meals: nur klar erwähnte Mahlzeiten/Getränke; type ist breakfast, lunch, dinner oder snack.
 time nur als HH:mm, wenn ausdrücklich genannt. Makros für ein ausdrücklich erwähntes Essen erfassen: im Text genannte Werte unverändert übernehmen; fehlende Werte nur schätzen, wenn Lebensmittel und Menge klar sind. Fehlt die Menge, darfst du bei einem eindeutig benannten Einzel-Lebensmittel eine typische Portion annehmen; nenne diese Grundlage in notes (z. B. "Portion geschätzt: 1 mittelgroßer Apfel"). Bei vagen Sammelbegriffen oder Gerichten mit unbekannten Zutaten keine Makros erfinden, sondern null lassen. Jede modellgeschätzte Makrogröße unter estimated_fields (kcal, protein, carbs, fat) markieren; explizit vom Nutzer genannte Werte nicht markieren. Runde Schätzungen sinnvoll und vermeide Dezimalstellen bzw. Scheingenauigkeit. Die Vorschau lässt Werte und Schätzmarkierungen bearbeiten.
 habits_done darf nur exakt passende Namen aus dieser Liste enthalten: ${JSON.stringify(habits)}
@@ -115,13 +122,24 @@ function fingerprint(input) {
     date: input.date,
     tags: input.tags,
     habits: input.habits,
+    ...(input.framework ? { framework: input.framework } : {}),
   })).digest("hex");
 }
 
 function validateResult(parsed, input) {
-  const allowedRoot = new Set(["daily_deposits", "journal_entry", "water_ml", "meals", "habits_done", "fitness_sessions", "relax_sessions", "planner_tasks"]);
+  const allowedRoot = new Set(["clarity", "daily_deposits", "journal_entry", "water_ml", "meals", "habits_done", "fitness_sessions", "relax_sessions", "planner_tasks"]);
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)
       || Object.keys(parsed).some((key) => !allowedRoot.has(key))) throw new Error("schema_root");
+  let clarity;
+  if (input.framework === "clarity-switch-v1") {
+    const fields = ["truth", "light", "way", "question"];
+    const value = parsed.clarity;
+    if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).some(key => !fields.includes(key))) throw new Error("schema_clarity");
+    clarity = Object.fromEntries(fields.map(key => {
+      if (typeof value[key] !== "string" || value[key].length > 500) throw new Error("schema_clarity_" + key);
+      return [key, value[key].trim()];
+    }));
+  } else if (Object.hasOwn(parsed, "clarity")) throw new Error("schema_unexpected_clarity");
   const depositFields = ["body", "business", "balance", "being"];
   const rawDeposits = parsed.daily_deposits ?? {};
   if (!rawDeposits || typeof rawDeposits !== "object" || Array.isArray(rawDeposits)
@@ -201,7 +219,7 @@ function validateResult(parsed, input) {
     if (item.notes != null && (typeof item.notes !== "string" || item.notes.length > 500)) throw new Error("schema_planner_notes");
     return { title: item.title.trim(), date: item.date || null, time: item.time || null, duration_minutes: item.duration_minutes ?? null, notes: item.notes || "" };
   });
-  return { request_id: input.requestId, original_text: input.text, source_tags: input.tags, daily_deposits,
+  return { request_id: input.requestId, original_text: input.text, source_tags: input.tags, ...(clarity ? { clarity } : { daily_deposits }),
     journal_entry: parsed.journal_entry, water_ml: parsed.water_ml, meals, habits_done, fitness_sessions, relax_sessions, planner_tasks };
 }
 
@@ -313,4 +331,4 @@ async function getQuotaStatus({ db, uid, now = new Date() }) {
   });
 }
 
-module.exports = { analyze, getQuotaStatus, dayKey, quotaPolicy, providerUsageFrom, validateInput, validateResult, assertExpectedUid };
+module.exports = { promptFor, analyze, getQuotaStatus, dayKey, quotaPolicy, providerUsageFrom, validateInput, validateResult, assertExpectedUid };
