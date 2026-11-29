@@ -5,6 +5,9 @@ Quelle: `functions/journal/smart-log.js` (334 Zeilen), Exporte in
 Übernahme `~/dev/journal-dev/src/lib/smartJournalApplyCore.js`. Einziger Client ist
 Journal v2 (Smart Logger im Raster-Journal); keine andere App ruft die Function auf.
 
+Owner 2026-11-29: Journal v2 (und damit der Smart-Log) hat mit dem übrigen
+App-Komplex nichts zu tun; in vitalos fließt nur Journal v1 ein.
+
 ## Die eigentlichen Funktionen
 
 | # | Funktion | Wo | Gehört zu |
