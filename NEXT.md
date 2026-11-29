@@ -43,3 +43,8 @@
 
 - [ ] Neun alte Wochen-Quota-Fixtures gegen die aktuelle Tages-Policy erneuern; Baseline und Details in CLARITY-SWITCH.md. Keine implizite Änderung von Limit/Preis oder Entitlements.
 - [ ] Mehrstufige Clarity-Reflexion, Kontext und gemeinsames Tagesbudget fachlich abstimmen; danach echter Modell-/Produkt-Test mit geeignetem Testkonto.
+
+## Clarity-Agent Smart-Log — offen 2026-11-29
+
+- [ ] Clarity-Prompt (`9dfb7ce`, Backend-`dev`) ist nicht deployt und wirkt nirgends. Live-Gang (nur `analyzeSmartLog` → vitalos-prod) braucht das OK des Owners; der Owner hat die Änderungen liegen lassen, aber keinen Deploy freigegeben. Vorher eine echte Modellantwort mit synthetischem Testtext prüfen.
+- [ ] `daily_deposits` (Body/Business/Balance/Being je ein Satz, seit `361665d` 2026-11-07) ist laut Owner eine Fehlinterpretation: 4B gehört zu Operate, Habits erkennt `habits_done` schon. Rückbau oder Beibehalten ist noch nicht entschieden. Nicht ungefragt umbauen.
