@@ -64,6 +64,10 @@ Wichtig: Die Schema-Prüfung beweist Typen und Grenzen, nicht die semantische
 Richtigkeit einer Modellantwort. Inhaltsqualität muss im echten Lauf mit
 geeigneten synthetischen Prüffällen abgenommen werden.
 
+- 2026-11-29: question folgt den zwölf Switch-Fragen (Säule für Säule);
+  vom Nutzer gewählte Zeilen „Leitfrage: …“ (Journal-Observe) werden nicht
+  gespiegelt, nur die Antwort darunter.
+
 ## Quelle und Adaption
 
 Elliott Hulse, The Clarity Switch, Kapitel 5 (Truth, Light, The Way), und
