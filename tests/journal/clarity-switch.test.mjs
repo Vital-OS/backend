@@ -14,6 +14,10 @@ test('Clarity protocol validates short reflections separately from tracker actio
   assert.match(prompt, /Truth → Light → The Way/);
   assert.match(prompt, /nicht in planner_tasks/);
   assert.match(prompt, /keine Diagnosen/);
+  assert.match(prompt, /Mirror, don't muddle/);
+  assert.match(prompt, /Clear the Rage/);
+  assert.match(prompt, /What story am I telling myself right now\?/);
+  assert.match(prompt, /48 Stunden/);
 });
 test('legacy callers stay on their existing schema and invalid Clarity fails closed', () => {
   const legacy = validateInput({ ...input, framework: undefined });

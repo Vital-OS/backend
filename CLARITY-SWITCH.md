@@ -68,6 +68,14 @@ geeigneten synthetischen Prüffällen abgenommen werden.
   vom Nutzer gewählte Zeilen „Leitfrage: …“ (Journal-Observe) werden nicht
   gespiegelt, nur die Antwort darunter.
 
+- 2026-11-29 (Owner: Observe = Clarity, Body/Business/Balance/Being = Operate):
+  Der Agent arbeitet wie der Clarity Coach GPT („Mirror, don't muddle“). Die
+  eine Frage kommt im englischen Buchoriginal aus dem Stack, der zum Auslöser
+  passt (Transformational Brainstorm Checklist: Clear the Rage, Clear/Shift/
+  Lift the Story, Reveal the Light, Clearly Happy), sonst aus den zwölf
+  Switch-Fragen. The Way möglichst als Verpflichtung für 48 Stunden. Kein
+  Dialog über mehrere Runden (Tagesbudget unverändert).
+
 ## Quelle und Adaption
 
 Elliott Hulse, The Clarity Switch, Kapitel 5 (Truth, Light, The Way), und
