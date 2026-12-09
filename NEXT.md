@@ -1,3 +1,4 @@
+- [ ] Fiber-Tendenz: Branch `vibe/fiber-tendency` (fuel/src/shared/config/dach.mjs um fiber_g, 30 g/Tag D-A-CH-Richtwert) wartet auf Parent-Push/PR gegen main — gehört zusammen mit fuel-dev `vibe/fiber-tendency` (App-Pfad) und coach-dev `vibe/fiber-backend` (Python-CLI-Gemini); alle drei im Handoff /tmp/fiber-tendency-handoff.md.
 - [ ] Emulator-Gruennachweis: analyzeSmartLog Ende gruen (Deploy 5f2f694 live seit 2026-11-08T21:17Z; Git/Deploy-Lane = Betta, Owner 2026-11-09)
 - [x] Deploy-Gate: nicht mehr CEO-Einzelticket — Betta uebernimmt Functions-Deploy/Push (Alpha baut nur)
 - [ ] Übungserkennung im Emulator mit Freitext-Fällen abnehmen: nur genannte
