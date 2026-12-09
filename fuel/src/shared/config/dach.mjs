@@ -37,6 +37,11 @@ export const DACH = {
   // nach DGE/ÖGE-Konsens). Wert = EFSA Adequate-Intake-Bereich für Erwachsene
   // (untere Orientierung, ~1mg/Tag) — bewusst konservativ, nicht DACH-Quelle.
   boron_mg:       { value: 1,    unit: "mg", label: "Bor" },
+  // Ballaststoffe — D-A-CH-Richtwert (DGE/ÖGE/SGE, Presse 2022): mindestens
+  // 30 g/Tag für Erwachsene (Ballaststoffdichte >= 14,6 g/1000 kcal). Richtwert
+  // im Sinne einer Orientierung, kein Bedarfswert. Wird aus der Nahrung
+  // geschätzt (Vertex fiber_g + Katalog-/Sorten-Heuristik), nie manuell geloggt.
+  fiber_g:        { value: 30,   unit: "g",  label: "Ballaststoffe" },
   // Fettsäuren
   // 250 mg applies to EPA+DHA (EFSA), never to total Omega-3/ALA.
   omega3_mg:      { value: null, unit: "mg", label: "Omega-3 gesamt" },
