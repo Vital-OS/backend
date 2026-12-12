@@ -7,11 +7,16 @@
 > Kein Pflicht-Umzug nach coach-dev — hier bleiben Node/Hono + Cloud Functions.
 > Coach-Fokus: `~/dev/coach-dev/FOCUS.md`, `~/dev/coach-dev/docs/COACH-SERVER.md`.
 
-Kanonischer Entwicklungsstand für **Node/Functions**: `~/dev/backend`, Branch `dev`.
+Kanonischer Entwicklungsstand für **Node/Functions**: `~/dev/backend`, Branch `main`.
 
 - `server.mjs`, `server/`, Runtime-Module: bisheriges Fitness-Hono-Backend.
 - `functions/fitness`: Fitness Cloud Functions, Codebase `fitness`.
 - `fuel/`: Fuel Fastify-Node (ehem. `~/dev/fuel-backend`) — Sync/Push/server.mjs.
+  > **Hinweis:** Das Node-Backend unter `fuel/` (`server.mjs`, Fastify) wird
+  > produktiv **nicht** verwendet. Die laufende Fuel-/Coach-API ist die
+  > Python-Implementierung (`coach-dev/backend/fuel`, FastAPI, Port 9150).
+  > Der Node-Tree hier ist Referenz/Legacy — produktive Änderungen gehören
+  > in die Python coach-api.
 - `functions/journal`: Journal Cloud Functions, Codebase `journal`.
 - `scripts/tc-cors-proxy.mjs`: TaskChampion-CORS-Proxy, unveränderte Ports/Origins.
 - `bin/vos-backend [start|tc-proxy]`: lokaler Einstieg.
