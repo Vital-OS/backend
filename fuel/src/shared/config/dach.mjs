@@ -41,7 +41,10 @@ export const DACH = {
   // 30 g/Tag für Erwachsene (Ballaststoffdichte >= 14,6 g/1000 kcal). Richtwert
   // im Sinne einer Orientierung, kein Bedarfswert. Wird aus der Nahrung
   // geschätzt (Vertex fiber_g + Katalog-/Sorten-Heuristik), nie manuell geloggt.
-  fiber_g:        { value: 30,   unit: "g",  label: "Ballaststoffe" },
+  // category "macro": bleibt in MICRO_KEYS (Schätzung/Summen), taucht aber
+  // nicht als Zeile im Mikro-Grid auf — Ballaststoffe gehören zum Makro-
+  // Tracking (optional, wie Wasser), nicht zu den Mikronährstoffen.
+  fiber_g:        { value: 30,   unit: "g",  label: "Ballaststoffe", category: "macro" },
   // Fettsäuren
   // 250 mg applies to EPA+DHA (EFSA), never to total Omega-3/ALA.
   omega3_mg:      { value: null, unit: "mg", label: "Omega-3 gesamt" },
