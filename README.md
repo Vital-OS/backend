@@ -8,7 +8,7 @@ Heimat der Backends der VitalOS-Domänen. Die Domänen-Apps liegen in den `*-dev
 
 | Pfad | Inhalt |
 | --- | --- |
-| `node/` | Das bisherige Node-Backend: Hono-Server (`server.mjs`, `server/`), Cloud Functions (`node/functions/{fitness,journal}`), Fuel-Fastify (`node/fuel/`, Legacy), TaskChampion-CORS-Proxy (`node/scripts/`), `node/bin/vos-backend` |
+| `node/` | Das bisherige Node-Backend: Hono-Server (`server.mjs`, `server/`), Cloud Functions (`node/functions/{fitness,journal}`), TaskChampion-CORS-Proxy (`node/scripts/`), `node/bin/vos-backend` |
 | `fuel/`, `fitness/` (künftig) | Python-Domänenpakete **direkt im Root**, damit `coach-dev/backend` als Gitlink auf dieses Repo zeigen kann und `PYTHONPATH=…/backend` unverändert bleibt. **Noch nicht angelegt** — Umzug aus `coach-dev/backend/` steht aus. Der heutige Root-Ordner `fitness/` (nur Pointer-Doku) weicht dem Paket |
 | `node_modules/` | Installation dieses Repos (pnpm-Workspace nur für `node/functions/*`). Pakete in `node/` lösen es über die Verzeichnis-Hierarchie auf |
 | `firebase*.json`, `.firebaserc` | Bleiben im Root; `source` zeigt auf `node/functions/*` |
@@ -19,7 +19,6 @@ Heimat der Backends der VitalOS-Domänen. Die Domänen-Apps liegen in den `*-dev
 
 - Die laufende Coach-/Fuel-/Fitness-API (Python, `:9150`) wird weiter aus
   `coach-dev/server.py` bedient und bindet `coach-dev/backend/{fuel,fitness}` ein.
-  Das Node-Fuel unter `node/fuel/` wird produktiv nicht verwendet.
 - Katalog/KB-Daten: `~/.local/fitness`, `~/.local/fuel`.
 
 ## Befehle (Root)
