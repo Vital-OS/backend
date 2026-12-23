@@ -1,13 +1,13 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
-    "server.mjs",
-    "scripts/**/*.{js,mjs,cjs}",
-    "server/**/*.{js,mjs}"
+    "node/server.mjs",
+    "node/scripts/**/*.{js,mjs,cjs}",
+    "node/server/**/*.{js,mjs}"
   ],
   "project": [
-    "server/**/*.{js,mjs}",
-    "scripts/**/*.{js,mjs,cjs}"
+    "node/server/**/*.{js,mjs}",
+    "node/scripts/**/*.{js,mjs,cjs}"
   ],
   "ignore": [
     "**/dist/**",

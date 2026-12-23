@@ -4,9 +4,9 @@ After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory=%h/dev/backend
+WorkingDirectory=%h/.local/backend/node
 Environment=NODE_ENV=development
-ExecStart=%h/dev/backend/node_modules/.bin/nodemon --watch server.mjs --watch fitness-runtime.mjs --watch firestore-mirror.mjs --ext mjs --signal SIGTERM server.mjs
+ExecStart=%h/.local/backend/node_modules/.bin/nodemon --watch server.mjs --watch fitness-runtime.mjs --watch firestore-mirror.mjs --ext mjs --signal SIGTERM server.mjs
 Restart=on-failure
 RestartSec=3
 
