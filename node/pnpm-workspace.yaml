@@ -1,6 +1,6 @@
 packages:
-  - node/functions/fitness
-  - node/functions/journal
+  - functions/fitness
+  - functions/journal
 allowBuilds:
   '@firebase/util': set this to true or false
   protobufjs: set this to true or false

@@ -8,9 +8,9 @@
   "files": {
     "ignoreUnknown": true,
     "includes": [
-      "node/scripts/**/*.mjs",
-      "node/scripts/**/*.js",
-      "node/scripts/**/*.cjs",
+      "scripts/**/*.mjs",
+      "scripts/**/*.js",
+      "scripts/**/*.cjs",
       "package.json",
       "!**/node_modules",
       "!**/dist",

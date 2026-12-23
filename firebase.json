@@ -2,12 +2,12 @@
   "functions": [
     {
       "codebase": "fitness",
-      "source": "node/functions/fitness",
+      "source": "functions/fitness",
       "runtime": "nodejs22"
     },
     {
       "codebase": "journal",
-      "source": "node/functions/journal",
+      "source": "functions/journal",
       "runtime": "nodejs22"
     }
   ]
