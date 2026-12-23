@@ -6,15 +6,15 @@
   "description": "Gemeinsamer VitalOS Node-Backend-Quellstand: Fitness Hono, Fitness/Journal Functions und TaskChampion CORS-Proxy",
   "packageManager": "pnpm@11.3.0",
   "scripts": {
-    "start": "node server.mjs",
-    "dev": "nodemon --watch server --watch server.mjs --ext mjs --signal SIGTERM server.mjs",
-    "test": "node --test server/tests/ scripts/tests/",
-    "tc-proxy": "node scripts/tc-cors-proxy.mjs",
-    "test:journal": "node --test tests/journal/*.test.mjs",
-    "tooling:biome": "pnpm dlx @biomejs/biome@2.6.6 check --formatter-enabled=true --linter-enabled=false --no-errors-on-unmatched scripts",
+    "start": "node node/server.mjs",
+    "dev": "nodemon --watch node/server --watch node/server.mjs --ext mjs --signal SIGTERM node/server.mjs",
+    "test": "node --test node/server/tests/ node/scripts/tests/",
+    "tc-proxy": "node node/scripts/tc-cors-proxy.mjs",
+    "test:journal": "node --test node/tests/journal/*.test.mjs",
+    "tooling:biome": "pnpm dlx @biomejs/biome@2.6.6 check --formatter-enabled=true --linter-enabled=false --no-errors-on-unmatched node/scripts",
     "tooling:knip": "pnpm dlx knip@6.44.2 --no-progress",
     "tooling:check": "pnpm run tooling:biome && pnpm run tooling:knip",
-    "tooling:biome:lint": "pnpm dlx @biomejs/biome@2.6.6 check --formatter-enabled=true --linter-enabled=true --no-errors-on-unmatched scripts"
+    "tooling:biome:lint": "pnpm dlx @biomejs/biome@2.6.6 check --formatter-enabled=true --linter-enabled=true --no-errors-on-unmatched node/scripts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

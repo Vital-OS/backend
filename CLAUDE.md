@@ -1,6 +1,6 @@
 # Gemeinsamer Node-Backend-Owner
 
-Kanonisch ist jetzt `~/dev/backend/`; siehe README.md und AGENTS.md. Remote: `nimmsel23/backend` (ex-`fitness-backend`).
+Kanonisch ist `~/.local/backend/`; Layout (Node-Quellen unter `node/`) siehe README.md und AGENTS.md. Remote: `nimmsel23/backend` (ex-`fitness-backend`).
 
 # CLAUDE.md — backend
 

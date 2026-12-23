@@ -1,7 +1,7 @@
 {
   "functions": {
     "codebase": "journal",
-    "source": "functions/journal",
+    "source": "node/functions/journal",
     "runtime": "nodejs22",
     "predeploy": [
       "node scripts/check-product-functions.mjs"

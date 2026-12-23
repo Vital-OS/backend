@@ -45,7 +45,20 @@
 - [ ] Neun alte Wochen-Quota-Fixtures gegen die aktuelle Tages-Policy erneuern; Baseline und Details in CLARITY-SWITCH.md. Keine implizite Änderung von Limit/Preis oder Entitlements.
 - [ ] Mehrstufige Clarity-Reflexion, Kontext und gemeinsames Tagesbudget fachlich abstimmen; danach echter Modell-/Produkt-Test mit geeignetem Testkonto.
 
+## Shared-SOT `fuel/src/shared` — offen 2026-12-18
+
+- [ ] Sicherungsordner `fuel/_stubs-from-fuel-dev-shared/` ist untracked und nicht committet. Owner entscheidet, ob er gelöscht oder committet wird; nicht eigenständig entfernen.
+- [ ] `fuel/src/shared/` ist SOT, existiert aber jetzt als Kopie außerhalb dieses Repos ohne Sync-Mechanismus. Änderungen an der SOT müssen dorthin nachgezogen werden, sonst driften die Stände auseinander.
+
 ## Clarity-Agent Smart-Log — offen 2026-11-29
 
 - [ ] Clarity-Prompt (`9dfb7ce`, Backend-`dev`) ist nicht deployt und wirkt nirgends. Live-Gang (nur `analyzeSmartLog` → vitalos-prod) braucht das OK des Owners; der Owner hat die Änderungen liegen lassen, aber keinen Deploy freigegeben. Vorher eine echte Modellantwort mit synthetischem Testtext prüfen.
 - [ ] `daily_deposits` (Body/Business/Balance/Being je ein Satz, seit `361665d` 2026-11-07) ist laut Owner eine Fehlinterpretation: 4B gehört zu Operate, Habits erkennt `habits_done` schon. Rückbau oder Beibehalten ist noch nicht entschieden. Nicht ungefragt umbauen.
+
+## Node-Ordner-Umbau — offen 2026-12-23
+
+- [ ] Branch `chore/node-ordner` (Commit `af395b6`) ist nur lokal: Push, PR und Merge nach `main` stehen aus.
+- [ ] Die geänderten systemd-User-Units `aos-fuel-dev.service` und `tc-cors-proxy.service` (neue Pfade unter `~/.local/backend/node/`) wurden nur per `daemon-reload` geladen, nicht neu gestartet oder gegen die laufenden Dienste geprüft. Weitere Verweise auf alte Pfade (`~/dev/backend`) in Units oder Skripten außerhalb des Repos sind nicht systematisch durchsucht.
+- [ ] Firebase-Deploy mit dem neuen `source` (`node/functions/*`) und `pnpm install` gegen das angepasste Lockfile sind nicht ausprobiert (Deploy-Lane liegt bei Betta).
+- [ ] Python-Domänen (`fuel`, `fitness`, …) aus `coach-dev/backend/` hierher zu ziehen ist nur als Ziel in der README festgehalten, nicht umgesetzt.
+- [ ] `node/fuel/_stubs-from-fuel-dev-shared/` ist weiter untracked (bewusst nicht im Commit).
