@@ -141,24 +141,14 @@ def journal_entries_history(request: Request, limit: int = 50):
     return {"ok": True, "entries": out[: max(1, min(limit, 500))]}
 
 
-@router.post("/journal/entries")
-async def journal_entry_post(request: Request):
-    """Neuer Eintrag (id vom Client vergeben, damit Firestore dieselbe Doc-ID bekommt) oder Änderung."""
+def _save_entry(uid: str, day: str, entry_id: str, text: str, tags_in, time_in) -> dict:
+    """Legt einen Journal-Eintrag lokal an bzw. ändert ihn und spiegelt ihn nach Firestore."""
     from datetime import datetime
-    uid = _require_uid(request)
-    body = await request.json()
-    day = _valid_entry_day(str(body.get("date") or _today()))
-    entry_id = str(body.get("id") or "")
-    if not _ID_RE.match(entry_id):
-        raise HTTPException(422, detail="id fehlt oder ungültig")
-    text = str(body.get("text") or "").strip()
-    if not text:
-        raise HTTPException(422, detail="text fehlt")
     now = datetime.utcnow().isoformat()
     existing = next((v for v in _day_entries(uid, day) if v["id"] == entry_id), None)
     # Bearbeiten schickt oft nur den Text — vorhandene Tags dann behalten.
-    tags = [str(t) for t in (body["tags"] if "tags" in body else (existing or {}).get("tags") or [])][:20]
-    time_iso = (existing or {}).get("time") or str(body.get("time") or now)
+    tags = [str(t) for t in (tags_in if tags_in is not None else (existing or {}).get("tags") or [])][:20]
+    time_iso = (existing or {}).get("time") or str(time_in or now)
     meta = {"text": text, "tags": tags, "time": time_iso}
     dir_ = _journal_dir(uid)
     dir_.mkdir(parents=True, exist_ok=True)
@@ -171,3 +161,40 @@ async def journal_entry_post(request: Request):
     asyncio.get_event_loop().run_in_executor(None, mirror_journal_entry, uid, entry_id, data)
     logger.info(f"journal entry {'updated' if existing else 'saved'}  {uid}/{day}/{entry_id}")
     return {"ok": True, "id": entry_id}
+
+
+def _clean_text(body: dict) -> str:
+    text = str(body.get("text") or "").strip()
+    if not text:
+        raise HTTPException(422, detail="text fehlt")
+    return text
+
+
+@router.post("/journal/entries")
+async def journal_entry_post(request: Request):
+    """Neuer Eintrag (id vom Client vergeben, damit Firestore dieselbe Doc-ID bekommt) oder Änderung."""
+    uid = _require_uid(request)
+    body = await request.json()
+    day = _valid_entry_day(str(body.get("date") or _today()))
+    entry_id = str(body.get("id") or "")
+    if not _ID_RE.match(entry_id):
+        raise HTTPException(422, detail="id fehlt oder ungültig")
+    return _save_entry(uid, day, entry_id, _clean_text(body), body.get("tags") if "tags" in body else None, body.get("time"))
+
+
+@router.patch("/journal/entries/{entry_id}")
+async def journal_entry_patch(entry_id: str, request: Request):
+    """Text eines vorhandenen Eintrags ändern (Tag wird über die ID gefunden)."""
+    uid = _require_uid(request)
+    if not _ID_RE.match(entry_id):
+        raise HTTPException(422, detail="ungültige id")
+    body = await request.json()
+    text = _clean_text(body)
+    days: set[str] = set()
+    for d in (_journal_dir(uid), JOUR_DIR):
+        if d.exists():
+            days |= {f.name[:10] for f in d.glob("*.entries.jsonl") if _DAY_RE.match(f.name[:10])}
+    for day in sorted(days, reverse=True):
+        if any(v["id"] == entry_id for v in _day_entries(uid, day)):
+            return _save_entry(uid, day, entry_id, text, body.get("tags") if "tags" in body else None, None)
+    raise HTTPException(404, detail="Eintrag nicht gefunden")
