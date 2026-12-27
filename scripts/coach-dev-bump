@@ -51,5 +51,5 @@ fi
 
 # Laufende Prozesse halten den alten Code im Speicher (fuel-api mit Spiegel, coach-api mit Fitness/Relax).
 if [ "$restart" = 1 ] && [ "$(git -C "$BACKEND" rev-parse HEAD)" = "$(git -C "$BACKEND" rev-parse origin/main)" ]; then
-  systemctl --user try-restart fuel-api.service coach-api.service && log "fuel-api und coach-api neu gestartet (sofern aktiv)"
+  systemctl --user try-restart fuel-api.service relax-api.service coach-api.service && log "fuel-api, relax-api und coach-api neu gestartet (sofern aktiv)"
 fi

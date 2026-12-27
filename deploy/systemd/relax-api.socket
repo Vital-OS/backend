@@ -1,0 +1,8 @@
+[Unit]
+Description=Relax API Socket :9152 (startet relax-api.service bei der ersten Anfrage)
+
+[Socket]
+ListenStream=127.0.0.1:9152
+
+[Install]
+WantedBy=sockets.target

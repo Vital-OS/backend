@@ -1,0 +1,27 @@
+[Unit]
+Description=Relax API (FastAPI) — eigener Dienst, lazy per Socket (relax-api.socket), beendet sich nach Leerlauf
+After=network.target
+Requires=relax-api.socket
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/backend
+Environment=PYTHONPATH=%h/.local/backend
+Environment=RELAX_IDLE_SECONDS=900
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-%h/.config/coach/backend.env
+EnvironmentFile=-%h/.env/coach.env
+ExecStart=/usr/bin/python3 -m uvicorn relax_worker:app --fd 3 --log-level warning
+Restart=on-failure
+RestartSec=5
+
+# Ressourcen begrenzen
+MemoryHigh=192M
+MemoryMax=256M
+CPUQuota=40%
+TasksMax=50
+Nice=10
+IOWeight=50
+
+NoNewPrivileges=yes
+PrivateTmp=yes
