@@ -154,9 +154,10 @@ async def journal_entry_post(request: Request):
     text = str(body.get("text") or "").strip()
     if not text:
         raise HTTPException(422, detail="text fehlt")
-    tags = [str(t) for t in (body.get("tags") or [])][:20]
     now = datetime.utcnow().isoformat()
     existing = next((v for v in _day_entries(uid, day) if v["id"] == entry_id), None)
+    # Bearbeiten schickt oft nur den Text — vorhandene Tags dann behalten.
+    tags = [str(t) for t in (body["tags"] if "tags" in body else (existing or {}).get("tags") or [])][:20]
     time_iso = (existing or {}).get("time") or str(body.get("time") or now)
     meta = {"text": text, "tags": tags, "time": time_iso}
     dir_ = _journal_dir(uid)

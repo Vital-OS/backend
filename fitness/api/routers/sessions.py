@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime
+from datetime import datetime, date as _date, timedelta
 from typing import Any
 from fastapi import APIRouter, Request, Query, HTTPException
 
@@ -292,16 +292,20 @@ def sessions_list(request: Request, date_: str = Query(None, alias="date")):
     return {"ok": True, "sessions": sessions}
 
 @router.get("/session/history")
-def session_history(request: Request, limit: int = 10):
+def session_history(request: Request, limit: int = 10, days: int | None = None):
+    """Letzte Sessions; mit `days` nur Tage ab (heute - days) — wie getSessionHistory(days) der App."""
     uid   = _uid_from_request(request)
     d     = SESS_ROOT / uid / "sessions"
     if not d.exists():
         return {"ok": True, "sessions": []}
+    cutoff = (_date.today() - timedelta(days=max(0, days))).isoformat() if days is not None else None
     records = []
     for f in d.glob("*.json"):
         try:
             parse_session_doc_id(f.stem)
         except ValueError:
+            continue
+        if cutoff and f.stem[:10] < cutoff:
             continue
         data = _read_json(f)
         if not isinstance(data, dict):
