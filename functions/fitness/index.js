@@ -10,6 +10,7 @@ const strava = require("./strava.js");
 const clientWorkout = require("./clientWorkout.js");
 const clientMessage = require("./clientMessage.js");
 const inboxRequest = require("./inboxRequest.js");
+const inboxGithub = require("./inboxGithub.js");
 const pushPrefs = require("./pushPrefs.js");
 const { shouldNotifyPlanPublished, planPushContent } = require("./planPublished.js");
 const { coverageScoresFromDashboard } = require("./coverageWindow.js");
@@ -659,6 +660,27 @@ function requireAuth(context) {
   if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "Login erforderlich.");
   return context.auth.uid;
 }
+
+// ── Übungs-Inbox auf GitHub: Coach-App liest/schreibt Drafts direkt (inboxGithub.js) ──
+// Secret anlegen: `firebase functions:secrets:set GITHUB_INBOX_TOKEN` (fine-grained PAT,
+// nur nimmsel23/fitness: Contents + Issues read/write). Aufruf: { action: read|write|command }.
+exports.coachInboxGithub = functions
+  .region("europe-west1")
+  .runWith({ secrets: ["GITHUB_INBOX_TOKEN"], timeoutSeconds: 30 })
+  .https.onCall(async (data, context) => {
+    const uid = requireAuth(context);
+    if (!clientWorkout.coachUids().includes(uid)) {
+      throw new functions.https.HttpsError("permission-denied", "Nur für den Coach.");
+    }
+    try {
+      const client = inboxGithub.createClient({ token: process.env.GITHUB_INBOX_TOKEN });
+      return await inboxGithub.handle(client, data);
+    } catch (e) {
+      if (e instanceof inboxGithub.InboxError) throw new functions.https.HttpsError(e.code, e.message);
+      console.error("coachInboxGithub", e);
+      throw new functions.https.HttpsError("internal", "Inbox-Zugriff fehlgeschlagen.");
+    }
+  });
 
 // Test-Push aus dem Notification-Panel: schickt an die eigenen Geräte (alle oder eines).
 exports.sendTestPush = functions
