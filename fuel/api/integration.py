@@ -4,7 +4,7 @@ import logging
 
 from fastapi import APIRouter
 
-from fuel.api.endpoints import docs, fasting, food, frames, journal, nutrition_query, supplements, v3_proxy
+from fuel.api.endpoints import docs, fasting, food, frames, journal, mirror, nutrition_query, supplements, v3_proxy
 from fuel.core.v3_backfill import backfill_from_v3_if_needed
 from fuel.db.database import SessionLocal
 from fuel.migrate import migrate
@@ -19,6 +19,7 @@ router.include_router(nutrition_query.router, prefix="/nutrition", tags=["Nutrit
 router.include_router(frames.router, prefix="/nutrition", tags=["Frames"])
 router.include_router(fasting.router, prefix="/nutrition", tags=["Fasting"])
 router.include_router(docs.router, prefix="/docs", tags=["Docs"])
+router.include_router(mirror.router, prefix="/mirror", tags=["Mirror"])
 router.include_router(v3_proxy.router, prefix="/v3", tags=["v3 Proxy"])
 
 

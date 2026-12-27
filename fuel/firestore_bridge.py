@@ -34,6 +34,94 @@ PULL_EVERY = 600
 
 _lock = threading.RLock()
 _started = False
+_events: list[dict] = []   # jüngste zuerst, max. 60
+
+
+def _event(kind: str, msg: str) -> None:
+    with _lock:
+        _events.insert(0, {"t": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), "kind": kind, "msg": msg})
+        del _events[60:]
+
+
+_status = {"last_flush_at": None, "last_flush_error": None, "last_pull_at": None, "last_pull_error": None, "last_pull_count": 0}
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _data_overview() -> dict:
+    import re
+    from fuel.db.database import SessionLocal, engine
+    from fuel.db.models.catalog import MealCatalogItem, SupplementCatalogItem
+    from fuel.db.models.fuel_doc import FuelDoc
+    from fuel.db.models.journal import DailyJournal
+
+    pat = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+    today = date.today().isoformat()
+    out: dict = {}
+    with SessionLocal() as db:
+        days = [(r.date, len(r.food_logs or []), r.water_ml or 0) for r in db.query(DailyJournal).all()]
+        valid = sorted(d for d in days if pat.match(d[0]))
+        out["days"] = len(valid)
+        out["junk_days"] = [d[0] for d in days if not pat.match(d[0])][:12]
+        out["first_day"] = valid[0][0] if valid else None
+        out["last_day"] = max((d[0] for d in valid if d[0] <= today), default=None)
+        t = next((d for d in valid if d[0] == today), None)
+        out["today_meals"] = t[1] if t else 0
+        out["today_water_ml"] = t[2] if t else 0
+        out["future_days"] = [d[0] for d in valid if d[0] > today][:8]
+        out["meal_catalog"] = db.query(MealCatalogItem).count()
+        out["supplement_catalog"] = db.query(SupplementCatalogItem).count()
+        out["docs"] = {c: db.query(FuelDoc).filter(FuelDoc.collection == c).count() for c in DOC_COLLECTIONS}
+    try:
+        path = Path(engine.url.database)
+        out["db_path"] = str(path)
+        out["db_mb"] = round(path.stat().st_size / 1_048_576, 1)
+    except Exception:
+        pass
+    return out
+
+
+def status() -> dict:
+    """Zustand des Spiegels für den Dev-Tab."""
+    with _lock:
+        s = _state()
+        return {
+            "enabled": bool(UID) and _started,
+            "uid": (UID[:6] + "…") if UID else None,
+            "outbox": list(s["outbox"]),
+            "known_days": len(s["known"]),
+            "catalog": {k: len(v.get("known", [])) for k, v in s["cat"].items()},
+            "docs": {k: len(v.get("known", [])) for k, v in s["docs"].items()},
+            "graveyard_days": sum(1 for v in s["graveyard"].values() if v.get("meals") or v.get("intakes")),
+            "events": list(_events[:25]),
+            **_status,
+        }
+
+
+def overview() -> dict:
+    return {**status(), "data": _data_overview()}
+
+
+def sync_now(days: int = PULL_DAYS) -> dict:
+    """Sofort abgleichen: Ausgang leeren, dann aus Firestore holen."""
+    if not UID or not _started:
+        return {"ok": False, "error": "Spiegel nicht aktiv (FUEL_CLOUD_UID fehlt)"}
+    open_days = flush()
+    pulled = extra = 0
+    error = None
+    if open_days == 0:
+        try:
+            pulled = pull_days(days)
+            extra = pull_catalog("meal") + pull_catalog("supp") + pull_docs()
+            _status.update(last_pull_at=_now_iso(), last_pull_error=None, last_pull_count=pulled + extra)
+            _event("pull", f"Abgleich ({days} Tage): {pulled} Tage, {extra} Katalog-/Dokumenteinträge")
+        except Exception as exc:
+            error = str(exc)
+            _status.update(last_pull_error=error)
+            _event("fehler", f"Abgleich fehlgeschlagen: {error}")
+    return {"ok": error is None, "open": open_days, "pulled_days": pulled, "pulled_other": extra, "error": error}
 
 
 # ── Zustand ────────────────────────────────────────────────────────────────────
@@ -196,7 +284,11 @@ def flush() -> int:
             _push_entry(d)
         except Exception as exc:  # kein Netz, Firestore nicht erreichbar, …
             logger.warning("fuel-mirror: Push %s fehlgeschlagen (bleibt vorgemerkt): %s", d, exc)
+            _status.update(last_flush_error=f"{d}: {exc}")
+            _event("fehler", f"Push {d} fehlgeschlagen: {exc}")
             break
+        _status.update(last_flush_at=_now_iso(), last_flush_error=None)
+        _event("push", f"{d} nach Firestore geschrieben")
         with _lock:
             s = _state()
             if d in s["outbox"]:
@@ -516,10 +608,13 @@ def _loop() -> None:
                 pulled = pull_days()
                 extra = pull_catalog("meal") + pull_catalog("supp") + pull_docs()
                 last_pull = time.time()
+                _status.update(last_pull_at=_now_iso(), last_pull_error=None, last_pull_count=pulled + extra)
                 if pulled or extra:
+                    _event("pull", f"{pulled} Tage, {extra} Katalog-/Dokumenteinträge aus Firestore")
                     logger.info("fuel-mirror: %s Tage, %s Katalog-/Dokumenteinträge aus Firestore übernommen", pulled, extra)
         except Exception as exc:
             logger.warning("fuel-mirror: Durchlauf fehlgeschlagen: %s", exc)
+            _status.update(last_pull_error=str(exc))
         time.sleep(LOOP_SECONDS)
 
 
