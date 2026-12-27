@@ -74,10 +74,18 @@ def _journal_upsert(md_file: Path, *, source: str, entry_id: str, body: str, ts_
     Eintrag löst keinen Write aus. Byte-identische Render-Regel mit der
     Node-Seite (`journal-store.mjs`), siehe `fitness/runtime/journal_store.py`.
     """
-    return _journal_store_upsert(
-        md_file,
-        {"id": entry_id, "source": source, "ts": ts_value, "body": body},
-    )
+    entry = {"id": entry_id, "source": source, "ts": ts_value, "body": body}
+    # Lokal angelegte Einträge tragen meta (text/tags). Der Rückpull aus Firestore kennt sie nicht
+    # und darf sie nicht wegschreiben.
+    try:
+        from fitness.runtime.journal_store import load_entries as _load_entries
+        for e in _load_entries(md_file):
+            if e.get("id") == entry_id and e.get("source") == source and e.get("meta"):
+                entry["meta"] = e["meta"]
+                break
+    except Exception:
+        pass
+    return _journal_store_upsert(md_file, entry)
 
 
 def _uid_of(doc) -> str:
@@ -669,6 +677,18 @@ def mirror_journal(date: str, entry: dict, uid: str = UID) -> None:
         )
     except Exception as e:
         logger.warning(f"mirror_journal fehler: {e}")
+
+def mirror_journal_entry(uid: str, doc_id: str, data: dict) -> None:
+    """Schreibt einen Journal-Eintrag mit fester Doc-ID (merge) — über den Ausgang, damit er
+    offline nicht verloren geht. Gegenstück zu saveJournal()/updateJournal() der App."""
+    stamp = _outbox.enqueue(uid, doc_id, "merge", data, coll="journal")
+    try:
+        db = get_db()
+        db.collection("fitness").document(uid).collection("journal").document(doc_id).set(
+            data, merge=True, timeout=_outbox.PUSH_TIMEOUT)
+        _outbox.done(uid, doc_id, stamp, "journal")
+    except Exception as e:
+        logger.warning(f"mirror_journal_entry fehler ({doc_id}, bleibt im Ausgang): {e}")
 
 def mirror_plan(plan: dict, uid: str = UID) -> None:
     try:

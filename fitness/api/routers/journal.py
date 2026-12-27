@@ -7,7 +7,7 @@ from fitness.api.config import (
     _uid_from_request, _read_json, logger
 )
 from db.schemas import JournalResponse
-from fitness.runtime.journal_store import entries_path, freetext_body, upsert_entry
+from fitness.runtime.journal_store import entries_path, freetext_body, upsert_entry, load_entries
 
 router = APIRouter()
 
@@ -82,3 +82,91 @@ def journal_list(request: Request):
     ]
     return {"ok": True, "entries": entries}
 
+
+
+# ── Einträge (Pendant zu den Firestore-Dokumenten fitness/<uid>/journal) ──────
+# Die App kennt Journal als Liste einzelner Einträge (id, date, text, tags, time). Lokal liegen sie als
+# source="journal" in der Tages-JSONL, meta trägt text/tags/time. Doc-ID = Firestore-Doc-ID.
+
+import re as _re
+
+_DAY_RE = _re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_ID_RE = _re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _entry_view(day: str, e: dict) -> dict:
+    meta = e.get("meta") or {}
+    body = str(e.get("body") or "")
+    text = meta.get("text")
+    if text is None:  # aus Firestore gezogen: Body ist "**HH:MM** Text"
+        text = _re.sub(r"^\*\*[^*]*\*\*\s*", "", body)
+    return {"id": e.get("id"), "date": day, "text": text, "tags": meta.get("tags") or [],
+            "time": meta.get("time") or e.get("ts") or ""}
+
+
+def _day_entries(uid: str, day: str) -> list[dict]:
+    seen: dict = {}
+    for base in (JOUR_DIR, _journal_dir(uid)):  # pro-uid-Ordner gewinnt gegen Legacy
+        for e in load_entries(base / f"{day}.md"):
+            if e.get("source") == "journal":
+                seen[e.get("id")] = _entry_view(day, e)
+    return sorted(seen.values(), key=lambda v: v["time"], reverse=True)
+
+
+def _valid_entry_day(value: str) -> str:
+    if not value or not _DAY_RE.match(value):
+        raise HTTPException(422, detail="ungültiges Datum")
+    return value
+
+
+@router.get("/journal/entries")
+def journal_entries(request: Request, date_: str = Query(None, alias="date")):
+    uid = _uid_from_request(request)
+    return {"ok": True, "entries": _day_entries(uid, _valid_entry_day(date_ or _today()))}
+
+
+@router.get("/journal/entries/history")
+def journal_entries_history(request: Request, limit: int = 50):
+    uid = _uid_from_request(request)
+    days: set[str] = set()
+    for d in (_journal_dir(uid), JOUR_DIR):
+        if d.exists():
+            days |= {f.name[:10] for f in d.glob("*.entries.jsonl") if _DAY_RE.match(f.name[:10])}
+    out: list[dict] = []
+    for day in sorted(days, reverse=True):
+        out.extend(_day_entries(uid, day))
+        if len(out) >= limit:
+            break
+    out.sort(key=lambda v: v["time"], reverse=True)
+    return {"ok": True, "entries": out[: max(1, min(limit, 500))]}
+
+
+@router.post("/journal/entries")
+async def journal_entry_post(request: Request):
+    """Neuer Eintrag (id vom Client vergeben, damit Firestore dieselbe Doc-ID bekommt) oder Änderung."""
+    from datetime import datetime
+    uid = _require_uid(request)
+    body = await request.json()
+    day = _valid_entry_day(str(body.get("date") or _today()))
+    entry_id = str(body.get("id") or "")
+    if not _ID_RE.match(entry_id):
+        raise HTTPException(422, detail="id fehlt oder ungültig")
+    text = str(body.get("text") or "").strip()
+    if not text:
+        raise HTTPException(422, detail="text fehlt")
+    tags = [str(t) for t in (body.get("tags") or [])][:20]
+    now = datetime.utcnow().isoformat()
+    existing = next((v for v in _day_entries(uid, day) if v["id"] == entry_id), None)
+    time_iso = (existing or {}).get("time") or str(body.get("time") or now)
+    meta = {"text": text, "tags": tags, "time": time_iso}
+    dir_ = _journal_dir(uid)
+    dir_.mkdir(parents=True, exist_ok=True)
+    upsert_entry(dir_ / f"{day}.md", {"id": entry_id, "source": "journal", "ts": time_iso,
+                                      "body": f"**{time_iso[:16]}** {text}", "meta": meta})
+    # Keine created_at/updated_at: die App schreibt dort Firestore-Timestamps, ein ISO-String würde
+    # den Typ mischen. Sortiert wird über `time`.
+    data = {"date": day, "text": text, "tags": tags, "time": time_iso}
+    from fitness.firestore.mirror import mirror_journal_entry
+    asyncio.get_event_loop().run_in_executor(None, mirror_journal_entry, uid, entry_id, data)
+    logger.info(f"journal entry {'updated' if existing else 'saved'}  {uid}/{day}/{entry_id}")
+    return {"ok": True, "id": entry_id}

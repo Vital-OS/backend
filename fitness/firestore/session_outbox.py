@@ -26,8 +26,9 @@ FLUSH_EVERY = 60
 PUSH_TIMEOUT = 15
 
 
-def _key(uid: str, doc_id: str) -> str:
-    return f"{uid}/{doc_id}"
+def _key(uid: str, doc_id: str, coll: str = "sessions") -> str:
+    # Sessions behalten das alte Schlüsselformat (uid/doc), andere Sammlungen: uid/<coll>/doc.
+    return f"{uid}/{doc_id}" if coll == "sessions" else f"{uid}/{coll}/{doc_id}"
 
 
 def _load() -> dict:
@@ -44,30 +45,32 @@ def _save(ops: dict) -> None:
     tmp.replace(_STATE)
 
 
-def enqueue(uid: str, doc_id: str, op: str, session: dict | None = None) -> str:
-    """Merkt die Änderung vor; ersetzt einen älteren Eintrag derselben Doc-ID. Rückgabe: Marke."""
+def enqueue(uid: str, doc_id: str, op: str, session: dict | None = None, coll: str = "sessions") -> str:
+    """Merkt die Änderung vor; ersetzt einen älteren Eintrag derselben Doc-ID. Rückgabe: Marke.
+    `session` ist der Dokumentinhalt (bei op=set), `coll` die Unterkollektion unter fitness/<uid>/."""
     stamp = datetime.now(timezone.utc).isoformat()
     with _lock:
         ops = _load()
-        ops[_key(uid, doc_id)] = {"op": op, "t": stamp, "session": session if op == "set" else None}
+        ops[_key(uid, doc_id, coll)] = {"op": op, "t": stamp, "uid": uid, "coll": coll, "doc": doc_id,
+                                        "session": session if op in ("set", "merge") else None}
         _save(ops)
     return stamp
 
 
-def done(uid: str, doc_id: str, stamp: str) -> None:
+def done(uid: str, doc_id: str, stamp: str, coll: str = "sessions") -> None:
     """Entfernt den Eintrag nur, wenn er noch derselbe ist (zwischenzeitlich neuere Änderung bleibt)."""
     with _lock:
         ops = _load()
-        entry = ops.get(_key(uid, doc_id))
+        entry = ops.get(_key(uid, doc_id, coll))
         if entry and entry.get("t") == stamp:
-            del ops[_key(uid, doc_id)]
+            del ops[_key(uid, doc_id, coll)]
             _save(ops)
 
 
-def pending(uid: str, doc_id: str) -> str | None:
-    """'set' | 'delete' | None — offene Änderung für diese Doc-ID."""
+def pending(uid: str, doc_id: str, coll: str = "sessions") -> str | None:
+    """'set' | 'merge' | 'delete' | None — offene Änderung für diese Doc-ID."""
     with _lock:
-        entry = _load().get(_key(uid, doc_id))
+        entry = _load().get(_key(uid, doc_id, coll))
     return entry["op"] if entry else None
 
 
@@ -92,17 +95,23 @@ def flush() -> int:
         logger.warning(f"session-outbox: kein Firestore-Zugriff ({exc})")
         return 0
     for key, entry in ops.items():
-        uid, doc_id = key.split("/", 1)
-        ref = db.collection("fitness").document(uid).collection("sessions").document(doc_id)
+        if "uid" in entry:
+            uid, doc_id, coll = entry["uid"], entry["doc"], entry.get("coll", "sessions")
+        else:  # Altformat (nur Sessions)
+            uid, doc_id = key.split("/", 1)
+            coll = "sessions"
+        ref = db.collection("fitness").document(uid).collection(coll).document(doc_id)
         try:
             if entry["op"] == "delete":
                 ref.delete(timeout=PUSH_TIMEOUT)
+            elif entry["op"] == "merge":
+                ref.set(entry["session"], merge=True, timeout=PUSH_TIMEOUT)
             else:
                 ref.set(entry["session"], timeout=PUSH_TIMEOUT)
         except Exception as exc:
             logger.warning(f"session-outbox: {entry['op']} {key} weiter offen ({exc})")
             continue
-        done(uid, doc_id, entry["t"])
+        done(uid, doc_id, entry["t"], coll)
         ok += 1
         logger.info(f"session-outbox: {entry['op']} {key} nach Firestore nachgetragen")
     return ok
