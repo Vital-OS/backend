@@ -29,6 +29,12 @@ def health_check():
 def initialize_fuel_backend() -> None:
     """Apply Fuel schema migrations and the existing safe v3 backfill."""
     migrate()
+    try:
+        from fuel import firestore_bridge
+
+        firestore_bridge.start()  # Firestore-Spiegel (Outbox, Friedhof, Pull) – nur mit FUEL_CLOUD_UID
+    except Exception as exc:  # Fuel-API muss auch ohne Spiegel laufen
+        logger.warning("fuel-mirror nicht gestartet: %s", exc)
     with SessionLocal() as db:
         result = backfill_from_v3_if_needed(db)
     if any(result.values()):
