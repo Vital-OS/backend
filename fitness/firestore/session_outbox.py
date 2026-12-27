@@ -80,6 +80,33 @@ def status() -> dict:
     return {"open": len(ops), "items": [{"id": k, "op": v["op"], "t": v["t"]} for k, v in ops.items()][:20]}
 
 
+_send_lock = threading.Lock()
+
+
+def send(uid: str, doc_id: str, coll: str = "sessions", db=None) -> bool:
+    """Sendet den NEUESTEN vorgemerkten Stand dieses Dokuments (serialisiert). Zwei gleichzeitige
+    Spiegelungen desselben Dokuments konnten sich sonst überholen (älterer Stand zuletzt) —
+    jetzt sendet jeder Aufruf, was zum Zeitpunkt des Sendens im Ausgang steht. Wirft bei Fehler;
+    der Eintrag bleibt dann offen. True = es gab etwas zu senden."""
+    with _send_lock:
+        with _lock:
+            entry = _load().get(_key(uid, doc_id, coll))
+        if not entry:
+            return False  # inzwischen von einem neueren Aufruf erledigt
+        if db is None:
+            from ._db import get_db
+            db = get_db()
+        ref = db.collection("fitness").document(uid).collection(coll).document(doc_id)
+        if entry["op"] == "delete":
+            ref.delete(timeout=PUSH_TIMEOUT)
+        elif entry["op"] == "merge":
+            ref.set(entry["session"], merge=True, timeout=PUSH_TIMEOUT)
+        else:
+            ref.set(entry["session"], timeout=PUSH_TIMEOUT)
+        done(uid, doc_id, entry["t"], coll)
+        return True
+
+
 def flush() -> int:
     """Versucht alle offenen Einträge; Rückgabe: Anzahl geschafft."""
     from ._db import get_db
@@ -88,32 +115,24 @@ def flush() -> int:
         ops = _load()
     if not ops:
         return 0
-    ok = 0
     try:
         db = get_db()
     except Exception as exc:
         logger.warning(f"session-outbox: kein Firestore-Zugriff ({exc})")
         return 0
+    ok = 0
     for key, entry in ops.items():
         if "uid" in entry:
             uid, doc_id, coll = entry["uid"], entry["doc"], entry.get("coll", "sessions")
         else:  # Altformat (nur Sessions)
             uid, doc_id = key.split("/", 1)
             coll = "sessions"
-        ref = db.collection("fitness").document(uid).collection(coll).document(doc_id)
         try:
-            if entry["op"] == "delete":
-                ref.delete(timeout=PUSH_TIMEOUT)
-            elif entry["op"] == "merge":
-                ref.set(entry["session"], merge=True, timeout=PUSH_TIMEOUT)
-            else:
-                ref.set(entry["session"], timeout=PUSH_TIMEOUT)
+            if send(uid, doc_id, coll, db):
+                ok += 1
+                logger.info(f"session-outbox: {entry['op']} {key} nach Firestore nachgetragen")
         except Exception as exc:
             logger.warning(f"session-outbox: {entry['op']} {key} weiter offen ({exc})")
-            continue
-        done(uid, doc_id, entry["t"], coll)
-        ok += 1
-        logger.info(f"session-outbox: {entry['op']} {key} nach Firestore nachgetragen")
     return ok
 
 

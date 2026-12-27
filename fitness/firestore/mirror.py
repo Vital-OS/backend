@@ -646,11 +646,9 @@ def mirror_session(date: str, session: dict, uid: str = UID) -> None:
     out = {**session, "date": date}
     # Erst dauerhaft vormerken, dann versuchen: ohne Netz bleibt es im Ausgang
     # (session_outbox) und wird später nachgetragen.
-    stamp = _outbox.enqueue(uid, target_id, "set", out)
+    _outbox.enqueue(uid, target_id, "set", out)
     try:
-        db = get_db()
-        db.collection("fitness").document(uid).collection("sessions").document(target_id).set(out, timeout=_outbox.PUSH_TIMEOUT)
-        _outbox.done(uid, target_id, stamp)
+        _outbox.send(uid, target_id, "sessions", get_db())
     except Exception as e:
         logger.warning(f"mirror_session fehler (bleibt im Ausgang): {e}")
 
@@ -661,11 +659,9 @@ def mirror_session_delete(doc_id: str, uid: str = UID) -> None:
     DELETE /session). Schlägt es fehl (offline), bleibt die Löschung im
     Ausgang/Friedhof und wird nachgeholt; bis dahin legt on_session() die
     Datei nicht aus Firestore neu an."""
-    stamp = _outbox.enqueue(uid, doc_id, "delete")
+    _outbox.enqueue(uid, doc_id, "delete")
     try:
-        db = get_db()
-        db.collection("fitness").document(uid).collection("sessions").document(doc_id).delete(timeout=_outbox.PUSH_TIMEOUT)
-        _outbox.done(uid, doc_id, stamp)
+        _outbox.send(uid, doc_id, "sessions", get_db())
     except Exception as e:
         logger.warning(f"mirror_session_delete fehler ({doc_id}, bleibt im Ausgang): {e}")
 
@@ -681,12 +677,9 @@ def mirror_journal(date: str, entry: dict, uid: str = UID) -> None:
 def mirror_journal_entry(uid: str, doc_id: str, data: dict) -> None:
     """Schreibt einen Journal-Eintrag mit fester Doc-ID (merge) — über den Ausgang, damit er
     offline nicht verloren geht. Gegenstück zu saveJournal()/updateJournal() der App."""
-    stamp = _outbox.enqueue(uid, doc_id, "merge", data, coll="journal")
+    _outbox.enqueue(uid, doc_id, "merge", data, coll="journal")
     try:
-        db = get_db()
-        db.collection("fitness").document(uid).collection("journal").document(doc_id).set(
-            data, merge=True, timeout=_outbox.PUSH_TIMEOUT)
-        _outbox.done(uid, doc_id, stamp, "journal")
+        _outbox.send(uid, doc_id, "journal", get_db())
     except Exception as e:
         logger.warning(f"mirror_journal_entry fehler ({doc_id}, bleibt im Ausgang): {e}")
 
