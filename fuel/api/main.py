@@ -1,14 +1,39 @@
+import asyncio
 import os
+import signal
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fuel.api.integration import initialize_fuel_backend, router as fuel_router
 
+async def _idle_watch(app: FastAPI) -> None:
+    """Beendet den Prozess nach FUEL_IDLE_SECONDS ohne Anfrage (0 = nie). systemd startet ihn per Socket neu."""
+    idle = int(os.environ.get("FUEL_IDLE_SECONDS", "0"))
+    if idle <= 0:
+        return
+    from fuel import firestore_bridge
+
+    while True:
+        await asyncio.sleep(30)
+        if time.monotonic() - app.state.last_request < idle:
+            continue
+        if firestore_bridge.status()["outbox"]:  # erst Firestore bedienen, dann schlafen
+            continue
+        os.kill(os.getpid(), signal.SIGTERM)
+        return
+
+
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(app: FastAPI):
     initialize_fuel_backend()
-    yield
+    app.state.last_request = time.monotonic()
+    watcher = asyncio.create_task(_idle_watch(app))
+    try:
+        yield
+    finally:
+        watcher.cancel()
 
 
 app = FastAPI(
@@ -18,6 +43,15 @@ app = FastAPI(
 )
 
 app.include_router(fuel_router)
+
+
+@app.middleware("http")
+async def _touch(request, call_next):
+    app.state.last_request = time.monotonic()
+    try:
+        return await call_next(request)
+    finally:
+        app.state.last_request = time.monotonic()
 
 
 def main() -> None:

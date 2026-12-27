@@ -1,0 +1,8 @@
+[Unit]
+Description=Fuel API Socket :9151 (startet fuel-api.service bei der ersten Anfrage)
+
+[Socket]
+ListenStream=127.0.0.1:9151
+
+[Install]
+WantedBy=sockets.target

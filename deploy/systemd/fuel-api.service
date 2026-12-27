@@ -1,0 +1,31 @@
+[Unit]
+Description=Fuel API (FastAPI) — eigener Dienst, lazy per Socket (fuel-api.socket), beendet sich nach Leerlauf
+After=network.target
+Requires=fuel-api.socket
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/backend
+Environment=PYTHONPATH=%h/.local/backend
+Environment=FUEL_IDLE_SECONDS=900
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-%h/.config/coach/backend.env
+EnvironmentFile=-%h/.env/coach.env
+EnvironmentFile=-%h/.env/fuel.env
+ExecStart=/usr/bin/python3 -m uvicorn fuel.api.main:app --fd 3 --log-level warning
+Restart=on-failure
+RestartSec=5
+
+# Ressourcen begrenzen: Fuel darf den Laptop nicht ausbremsen
+MemoryHigh=384M
+MemoryMax=512M
+MemorySwapMax=256M
+CPUQuota=60%
+TasksMax=100
+Nice=10
+IOWeight=50
+
+# Grundhärtung
+NoNewPrivileges=yes
+PrivateTmp=yes
+
