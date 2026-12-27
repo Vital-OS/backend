@@ -1,6 +1,7 @@
 """Fuel-owned API router and initialization hook for composed FastAPI servers."""
 
 import logging
+from pathlib import Path
 
 from fastapi import APIRouter
 
@@ -44,8 +45,17 @@ def initialize_fuel_backend() -> None:
         firestore_bridge.start()  # Firestore-Spiegel (Outbox, Friedhof, Pull) – nur mit FUEL_CLOUD_UID
     except Exception as exc:  # Fuel-API muss auch ohne Spiegel laufen
         logger.warning("fuel-mirror nicht gestartet: %s", exc)
-    with SessionLocal() as db:
-        result = backfill_from_v3_if_needed(db)
+    # Der v3-Backfill baut Tage aus alten Quellen (meals-Tabelle, JSON-Tageslogs, Journal-Dateien) neu auf und füllt
+    # dabei auch leere Tage wieder auf. Bei jedem Start darf das nicht laufen: Gelöschtes käme zurück.
+    # Er läuft deshalb höchstens einmal; danach gilt Firestore (firestore_bridge) als Quelle.
+    from fuel.core.config import config as _cfg
+    marker = Path(_cfg.DATABASE_URL.replace("sqlite:///", "", 1)).parent / ".v3-backfill-done"
+    if marker.exists():
+        result = {"dates_seen": 0, "rows_created": 0, "rows_updated": 0}
+    else:
+        with SessionLocal() as db:
+            result = backfill_from_v3_if_needed(db)
+        marker.write_text("einmalig erledigt; löschen = Backfill läuft beim nächsten Start erneut\n")
     if any(result.values()):
         logger.info(
             "Fuel v4 backfill dates=%s created=%s updated=%s",

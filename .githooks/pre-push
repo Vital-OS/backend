@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Nach einem Push von main nach GitHub (origin) bumpt coach-dev den Pin modules/backend.
+# Git kennt keinen post-push-Hook: das Skript läuft entkoppelt im Hintergrund und wartet, bis der Push angekommen ist.
+remote="$1"
+[ "$remote" = "origin" ] || exit 0
+while read -r _local_ref local_sha remote_ref _remote_sha; do
+  [ "$remote_ref" = "refs/heads/main" ] || continue
+  [ "$local_sha" != "0000000000000000000000000000000000000000" ] || continue
+  root="$(git rev-parse --show-toplevel)"
+  mkdir -p "$HOME/.local/state"
+  nohup "$root/scripts/coach-dev-bump" --wait "$local_sha" >> "$HOME/.local/state/coach-dev-bump.log" 2>&1 &
+done
+exit 0   # darf den Push nie blockieren

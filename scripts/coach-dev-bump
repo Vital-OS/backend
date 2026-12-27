@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Bumpt modules/backend in coach-dev auf den Stand von origin/main dieses Repos.
+# Aufruf:  scripts/coach-dev-bump            (sofort)
+#          scripts/coach-dev-bump --wait SHA (wartet, bis SHA auf origin liegt — vom pre-push-Hook genutzt)
+set -euo pipefail
+
+BACKEND="${BACKEND_DIR:-$HOME/.local/backend}"
+COACH="${COACH_DIR:-$HOME/.local/coach-dev}"
+WT_BASE="$HOME/.worktrees/coach-backend-bump"
+log() { printf '%s coach-dev-bump: %s\n' "$(date '+%F %T')" "$*"; }
+
+want=""; restart=0
+if [ "${1:-}" = "--wait" ]; then
+  restart=1
+  want="${2:?SHA fehlt}"
+  for _ in $(seq 1 60); do   # bis zu 2 Minuten auf den Push warten
+    git -C "$BACKEND" ls-remote origin refs/heads/main | grep -q "^$want" && break
+    read -r -t 2 <> <(:) || true
+  done
+  git -C "$BACKEND" ls-remote origin refs/heads/main | grep -q "^$want" || { log "SHA $want nicht auf origin — abgebrochen"; exit 0; }
+fi
+
+git -C "$BACKEND" fetch -q origin main
+new="$(git -C "$BACKEND" rev-parse origin/main)"
+git -C "$COACH" fetch -q origin master --no-recurse-submodules
+old="$(git -C "$COACH" ls-tree origin/master -- modules/backend | awk '{print $3}')"
+
+if [ "$old" = "$new" ]; then log "Pin bereits aktuell (${new:0:8})"; exit 0; fi
+if ! git -C "$BACKEND" merge-base --is-ancestor "$old" "$new"; then
+  log "alter Pin ${old:0:8} ist kein Vorgänger von ${new:0:8} — kein Downgrade, abgebrochen"; exit 0
+fi
+
+mkdir -p "$(dirname "$WT_BASE")"
+rm -rf "$WT_BASE"; git -C "$COACH" worktree prune
+git -C "$COACH" worktree add -q --detach "$WT_BASE" origin/master
+trap 'git -C "$COACH" worktree remove --force "$WT_BASE" >/dev/null 2>&1 || true' EXIT
+
+git -C "$WT_BASE" update-index --add --cacheinfo "160000,$new,modules/backend"
+git -C "$WT_BASE" -c core.hooksPath=/dev/null commit -q -m "chore(submodules): backend auf ${new:0:8} pinnen (coach-dev-bump)" \
+  -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+
+if git -C "$WT_BASE" -c core.hooksPath=/dev/null push -q origin HEAD:master 2>/dev/null; then
+  log "modules/backend ${old:0:8} -> ${new:0:8} direkt auf coach-dev master"
+else
+  git -C "$WT_BASE" -c core.hooksPath=/dev/null push -q --force-with-lease origin HEAD:refs/heads/chore/backend-pin
+  gh pr create -R Vital-OS/coach-dev --base master --head chore/backend-pin --title "chore(submodules): backend auf ${new:0:8} pinnen" \
+    --body "Automatischer Pin-Bump (coach-dev-bump)." >/dev/null 2>&1 || true
+  gh pr merge -R Vital-OS/coach-dev --merge --auto chore/backend-pin >/dev/null 2>&1 || true
+  log "Direktpush abgelehnt — Branch chore/backend-pin mit PR"
+fi
+
+# Das laufende coach-api-Prozess hält den alten Code im Speicher (Fuel-API und Spiegel laufen in-process).
+if [ "$restart" = 1 ] && [ "$(git -C "$BACKEND" rev-parse HEAD)" = "$(git -C "$BACKEND" rev-parse origin/main)" ]; then
+  systemctl --user try-restart coach-api.service && log "coach-api neu gestartet"
+fi

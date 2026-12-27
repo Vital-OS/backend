@@ -10,6 +10,14 @@ from fuel.core.config import config
 from fuel.db.models.journal import DailyJournal
 
 
+def _is_iso_date(value: str) -> bool:
+    try:
+        date.fromisoformat(value)
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
 def _sqlite_path() -> Path | None:
     prefix = "sqlite:///"
     if not config.DATABASE_URL.startswith(prefix):
@@ -139,7 +147,10 @@ def backfill_from_v3_if_needed(db: Session) -> dict[str, int]:
 
     json_logs_by_date = _load_v3_json_logs()
     journal_by_date = _load_v3_journal_files()
-    dates = sorted(set(meals_by_date) | set(water_by_date) | set(journal_by_date) | set(json_logs_by_date))
+    dates = sorted(
+        d for d in (set(meals_by_date) | set(water_by_date) | set(journal_by_date) | set(json_logs_by_date))
+        if _is_iso_date(d)  # kein 'undefined', keine Dateinamen wie '2026-07-30.deleted'
+    )
     created = 0
     updated = 0
 
