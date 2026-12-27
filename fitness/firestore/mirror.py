@@ -31,6 +31,7 @@ from rich.logging import RichHandler
 from ._db import get_db, ts, UID, remote_wins
 from .fuel import _data_dir, _nutrition_path, _supplements_path, _supplements_catalog_path, _strip_meta, _write_json, _owner_ok
 from fitness.runtime.journal_store import upsert_entry as _journal_store_upsert
+from . import session_outbox as _outbox
 
 def _user_dir() -> Path:
     uid_file = Path.home() / ".aos" / "users" / ".active-uid"
@@ -154,6 +155,12 @@ def on_session(col_snapshot, changes, read_time):
                 logger.warning(f"sync_gateway remove {doc_id}: {exc}")
             continue
         if change.type.name not in ("ADDED", "MODIFIED"):
+            continue
+        # Friedhof/Ausgang: Wartet lokal noch eine Löschung oder ein Push auf Firestore
+        # (z.B. offline gelöscht), darf der alte Firestore-Stand das nicht überschreiben
+        # oder wieder anlegen.
+        if _outbox.pending(uid, doc_id):
+            logger.info(f"session ← {uid}/{doc_id} übersprungen (lokale Änderung wartet auf Firestore)")
             continue
         data = change.document.to_dict()
         sessions_dir.mkdir(parents=True, exist_ok=True)
@@ -575,6 +582,7 @@ def start_userdata_watchers() -> list:
     Supplements bleiben bewusst UID-scoped (Fuel-Daten des Coaches selbst,
     kein Klienten-Mirror-Bedarf hier)."""
     db  = get_db()
+    _outbox.start()
     watchers = [
         db.collection_group("sessions").on_snapshot(on_session),
         db.collection_group("journal").on_snapshot(on_journal),
@@ -623,30 +631,35 @@ def mirror_session(date: str, session: dict, uid: str = UID) -> None:
     # mirrorSession) macht das schon richtig — hier nachgezogen.
     session_id = session.get("session_id")
     target_id = f"{date}__{session_id}" if session_id else date
+    # saved_at NICHT hier überschreiben — kommt bereits aus _freeze_snapshot()
+    # (echte Editierzeit, rev-synchron). Ein erzwungenes "jetzt" bei jedem Push
+    # täuschte dem rev-Gleichstand-Tie-Break in on_session() eine neuere
+    # Remote-Version vor und löste einen unnötigen Rückpull aus.
+    out = {**session, "date": date}
+    # Erst dauerhaft vormerken, dann versuchen: ohne Netz bleibt es im Ausgang
+    # (session_outbox) und wird später nachgetragen.
+    stamp = _outbox.enqueue(uid, target_id, "set", out)
     try:
         db = get_db()
-        # saved_at NICHT hier überschreiben — kommt bereits aus
-        # _freeze_snapshot() (echte Editierzeit, rev-synchron). Ein erzwungenes
-        # "jetzt" bei jedem Push täuschte dem rev-Gleichstand-Tie-Break in
-        # on_session() eine neuere Remote-Version vor und löste einen
-        # unnötigen Rückpull aus (live reproduziert, Ursache der historischen
-        # Massen-saved_at-Neuschreibung vom 2026-08-06). Gespiegelt zu
-        # firestore-mirror.mjs::mirrorSession() (Node-Pendant).
-        out = {**session, "date": date}
-        db.collection("fitness").document(uid).collection("sessions").document(target_id).set(out)
+        db.collection("fitness").document(uid).collection("sessions").document(target_id).set(out, timeout=_outbox.PUSH_TIMEOUT)
+        _outbox.done(uid, target_id, stamp)
     except Exception as e:
-        logger.warning(f"mirror_session fehler: {e}")
+        logger.warning(f"mirror_session fehler (bleibt im Ausgang): {e}")
 
 def mirror_session_delete(doc_id: str, uid: str = UID) -> None:
     """Löscht einen Session-Doc in Firestore — Gegenstück zu mirror_session()
     für den Fall, dass eine lokale Session-Datei entfernt wird (Duplikat-
-    Cleanup, manuelle Reparatur o.ä.), nicht nur beim regulären App-Löschen
-    über POST/DELETE /session."""
+    Cleanup, manuelle Reparatur o.ä., und das reguläre Löschen über
+    DELETE /session). Schlägt es fehl (offline), bleibt die Löschung im
+    Ausgang/Friedhof und wird nachgeholt; bis dahin legt on_session() die
+    Datei nicht aus Firestore neu an."""
+    stamp = _outbox.enqueue(uid, doc_id, "delete")
     try:
         db = get_db()
-        db.collection("fitness").document(uid).collection("sessions").document(doc_id).delete()
+        db.collection("fitness").document(uid).collection("sessions").document(doc_id).delete(timeout=_outbox.PUSH_TIMEOUT)
+        _outbox.done(uid, doc_id, stamp)
     except Exception as e:
-        logger.warning(f"mirror_session_delete fehler ({doc_id}): {e}")
+        logger.warning(f"mirror_session_delete fehler ({doc_id}, bleibt im Ausgang): {e}")
 
 def mirror_journal(date: str, entry: dict, uid: str = UID) -> None:
     try:
