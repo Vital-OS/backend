@@ -4,7 +4,7 @@ import logging
 
 from fastapi import APIRouter
 
-from fuel.api.endpoints import fasting, food, frames, journal, nutrition_query, supplements, v3_proxy
+from fuel.api.endpoints import docs, fasting, food, frames, journal, nutrition_query, supplements, v3_proxy
 from fuel.core.v3_backfill import backfill_from_v3_if_needed
 from fuel.db.database import SessionLocal
 from fuel.migrate import migrate
@@ -18,6 +18,7 @@ router.include_router(journal.router, prefix="/journal", tags=["Journal"])
 router.include_router(nutrition_query.router, prefix="/nutrition", tags=["Nutrition Query"])
 router.include_router(frames.router, prefix="/nutrition", tags=["Frames"])
 router.include_router(fasting.router, prefix="/nutrition", tags=["Fasting"])
+router.include_router(docs.router, prefix="/docs", tags=["Docs"])
 router.include_router(v3_proxy.router, prefix="/v3", tags=["v3 Proxy"])
 
 
@@ -29,6 +30,13 @@ def health_check():
 def initialize_fuel_backend() -> None:
     """Apply Fuel schema migrations and the existing safe v3 backfill."""
     migrate()
+    try:
+        from fuel.db.database import engine
+        from fuel.db.models.fuel_doc import FuelDoc
+
+        FuelDoc.__table__.create(engine, checkfirst=True)
+    except Exception as exc:
+        logger.warning("fuel_docs-Tabelle nicht angelegt: %s", exc)
     try:
         from fuel import firestore_bridge
 
