@@ -164,6 +164,7 @@ def extract_macros_from_text(text: str) -> MealEntry:
     Your task is to estimate the macronutrients, breakdown the ingredients, and estimate
     the micronutrients (Vitamins/Minerals based on D-A-CH references).
     Provide realistic, average nutritional values. If amounts aren't specified, assume standard portion sizes.
+    If exactly one packaged retail product is meant, also fill `product` (name without brand and amount, brand, EAN if given, grams eaten) so the values can be checked against Open Food Facts.
 
     User Input:
     {text}

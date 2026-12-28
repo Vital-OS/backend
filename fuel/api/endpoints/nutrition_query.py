@@ -16,7 +16,6 @@ Pro-Eintrag-Profilen aktualisiert.
 
 from datetime import date as date_cls, datetime, timedelta, timezone
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -152,42 +151,27 @@ def get_history(limit: int = Query(30, ge=1, le=365), db: Session = Depends(get_
 
 # ============ 3c: Search (Catalog Fuzzy + Open Food Facts Proxy) ============
 
-OFF_API_URL = "https://world.openfoodfacts.org/cgi/search.pl"
-
-
 def _search_off(query: str, limit: int) -> list[dict]:
-    """Open Food Facts Proxy — analog zu searchOFF() in nutrition-search.mjs."""
+    """Open Food Facts: EAN direkt, sonst Textsuche (search-a-licious, nach Wortüberlappung gerankt)."""
+    from fuel.sources import off
+
     try:
-        resp = httpx.get(
-            OFF_API_URL,
-            params={
-                "search_terms": query,
-                "search_simple": 1,
-                "action": "process",
-                "json": 1,
-                "page_size": limit,
-            },
-            headers={"User-Agent": "fuel-python/1.0"},
-            timeout=8.0,
-        )
-        data = resp.json()
-        results = []
-        for p in data.get("products", []):
-            nutriments = p.get("nutriments", {})
-            if not p.get("product_name") or nutriments.get("energy-kcal_100g") is None:
-                continue
-            results.append({
-                "name": p["product_name"],
-                "brand": p.get("brands", ""),
-                "kcal": round(nutriments.get("energy-kcal_100g", 0) * 10) / 10,
-                "kh": round(nutriments.get("carbohydrates_100g", 0) * 10) / 10,
-                "fett": round(nutriments.get("fat_100g", 0) * 10) / 10,
-                "ew": round(nutriments.get("proteins_100g", 0) * 10) / 10,
-                "_src": "off",
-            })
-        return results
+        hits = [h for h in [off.lookup_barcode(query)] if h] if off.is_barcode(query) else off.search_products(query, limit=limit)
     except Exception:
         return []
+    return [
+        {
+            "name": h["name"],
+            "brand": h["brand"],
+            "kcal": h["energy_kcal"],
+            "kh": h["carbs"],
+            "fett": h["fat"],
+            "ew": h["protein"],
+            "barcode": h["barcode"],
+            "_src": "off_barcode" if off.is_barcode(query) else "off",
+        }
+        for h in hits
+    ]
 
 
 def _search_catalog(query: str, limit: int, db: Session) -> list[dict]:

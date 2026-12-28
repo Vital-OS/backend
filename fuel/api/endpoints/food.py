@@ -91,6 +91,46 @@ def _save_logged_meal_to_catalog(db: Session, meal: dict) -> None:
     ))
 
 
+def _apply_off_product(meal_dict: dict, product, micros: dict) -> dict:
+    """Verpacktes Produkt: Werte aus Open Food Facts (EAN zuerst) statt LLM-Schätzung.
+
+    Bei Treffer ersetzen OFF-Werte pro 100 g, hochgerechnet auf die Gramm, die Makros; EAN und
+    Quelle stehen im Eintrag. Ohne Treffer bleibt die Schätzung, klar als solche markiert.
+    Mikros stammen aus der Schätzung der ursprünglichen Menge und skalieren mit dem kcal-Verhältnis."""
+    from fuel.sources import off
+
+    if product is None or not (product.query or product.barcode):
+        return micros  # Selbstgekochtes/mehrere Produkte: unverändert, nicht als Produktschätzung markieren
+    hit = off.find_product(product.query, product.brand, product.barcode)
+    if not hit:
+        meal_dict["source"] = "llm-estimate"
+        meal_dict["notes"] = "Geschätzt (KI), kein Produkttreffer in Open Food Facts"
+        return micros
+
+    grams = float(product.grams) if product.grams and product.grams > 0 else 100.0
+    factor = grams / 100
+    old_kcal = float(meal_dict.get("kcal") or 0)
+    new_kcal = round(hit["energy_kcal"] * factor, 1)
+    meal_dict.update({
+        "calories": new_kcal,
+        "kcal": new_kcal,
+        "protein": round(hit["protein"] * factor, 1),
+        "carbs": round(hit["carbs"] * factor, 1),
+        "fat": round(hit["fat"] * factor, 1),
+        "grams": grams,
+        "barcode": hit["barcode"],
+        "source": "off",
+        "notes": f"Werte aus Open Food Facts (EAN {hit['barcode']}): {hit['name']}"
+                 + (f" ({hit['brand']})" if hit["brand"] else "")
+                 + f", {grams:g} g x {hit['energy_kcal']:g} kcal/100 g",
+    })
+    if micros and old_kcal > 0 and new_kcal > 0:
+        ratio = new_kcal / old_kcal
+        micros = {k: round(v * ratio, 1) if isinstance(v, (int, float)) else v for k, v in micros.items()}
+        meal_dict["micros"] = micros
+    return micros
+
+
 def _retime_meal_for_date(meal: dict, target_date: str) -> dict:
     timestamp = meal.get("logged_at") or meal.get("time")
     if not timestamp:
@@ -259,6 +299,7 @@ def log_food(request: FoodLogRequest, db: Session = Depends(get_db)):
             if meal_entry.micros:
                 micros = _clean_micros(meal_entry.micros.model_dump())
                 meal_dict["micros"] = micros
+            micros = _apply_off_product(meal_dict, meal_entry.product, micros)
 
     # anfügen und flaggen
     if not journal:
