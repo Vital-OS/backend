@@ -43,9 +43,10 @@ const UID_LIST = String(process.env.FUEL_CLOUD_UIDS || "")
   .map((value) => value.trim())
   .filter(Boolean);
 
-// How many days back the hourly pull looks (today + N-1 previous days).
-const PULL_DAYS = Math.max(1, Math.min(Number(process.env.FUEL_FIRESTORE_PULL_DAYS || 90), 365));
-const PULL_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
+// How many days back the pull looks (today + N-1 previous days).
+const PULL_DAYS = Math.max(1, Math.min(Number(process.env.FUEL_FIRESTORE_PULL_DAYS || 14), 365));
+// Pull interval in minutes (default 6 h, minimum 15 min). The catalog has a realtime listener; this is only the fallback net.
+const PULL_INTERVAL_MS = Math.max(15, Number(process.env.FUEL_FIRESTORE_PULL_MINUTES || 360)) * 60 * 1000;
 
 /** @type {import("firebase-admin/firestore").Firestore | null} */
 let _db = null;
@@ -712,7 +713,7 @@ export function startFirestorePullScheduler() {
   }, PULL_INTERVAL_MS);
 
   logger.info(
-    `[firestore-admin] 🔄 Hourly pull scheduler started ` +
+    `[firestore-admin] 🔄 Pull scheduler started ` +
     `(every ${PULL_INTERVAL_MS / 60000} min, last ${PULL_DAYS} days, uids=${uids.join(",")})`
   );
 
