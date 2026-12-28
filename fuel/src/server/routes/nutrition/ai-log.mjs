@@ -5,6 +5,7 @@ import { loadCatalog, saveCatalog, addOrUpdateItem, upsertLoggedMeal } from "../
 import { matchComponents, loadIngredients } from "../../services/nutrition-component-match.mjs";
 import { saveMicrosForMeal, MICRO_KEYS } from "../../services/nutrition-micros.mjs";
 import { todayISO } from "../../../shared/utils/validation.mjs";
+import { lookupPackagedProduct, applyProductToMeal, markEstimated } from "../../services/nutrition-lookup.mjs";
 
 export default async function aiLogRoute(app) {
   app.post("/nutrition/ai-log", async (req, reply) => {
@@ -55,11 +56,20 @@ export default async function aiLogRoute(app) {
         };
       } else {
         const prompt = `Analysiere diesen Text. Ist es ein Nahrungs- oder Supplement-Eintrag für heute (meal)? Oder eine Anweisung für den Katalog (Gericht definieren - catalog)? Gib JSON zurück:
-      {"type": "meal" | "catalog", "meal": {"description", "kcal", "protein", "carbs", "fat", "micros": {${MICRO_KEYS.join(", ")}}}?}
+      {"type": "meal" | "catalog", "meal": {"description", "kcal", "protein", "carbs", "fat", "micros": {${MICRO_KEYS.join(", ")}}}?, "product": {"query", "brand", "barcode", "grams"}?}
+      "product" nur, wenn genau ein verpacktes Handelsprodukt gemeint ist (z.B. "Spar Feine Küche Tortelloni mit Rindfleisch"): query = Produktname ohne Marke und ohne Mengenangabe, brand = Marke oder "", barcode = EAN falls im Text, sonst "", grams = gegessene Menge in Gramm (aus dem Text, sonst bestmögliche Portionsschätzung). Bei selbst gekochten Gerichten oder mehreren Produkten "product" weglassen.
       Ignoriere Text, der sich nicht auf Ernährung oder Supplemente bezieht.
       Text: ${text}`;
         const raw = await callGemini(prompt);
         result = JSON.parse(extractJson(raw));
+
+        // Verpacktes Produkt: Werte aus Open Food Facts statt Gemini-Schätzung.
+        if (result.type === "meal" && result.meal) {
+          const p = result.product;
+          const hit = p?.query ? await lookupPackagedProduct(p) : null;
+          if (hit) applyProductToMeal(result.meal, hit, p.grams);
+          else markEstimated(result.meal);
+        }
       }
 
       const mealName = result.meal.description;

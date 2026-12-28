@@ -21,7 +21,10 @@ export const WGER_API_URL = "http://127.0.0.1:8000/api/v2";
 export const WGER_API_TOKEN = process.env.WGER_API_TOKEN || "92d9ea44fc0ac065e336e9ec443a196c40c68afe";
 export const WGER_MIN_RESULTS = 3;
 
-export const OFF_API_URL = "https://world.openfoodfacts.org/cgi/search.pl";
+// Das alte cgi/search.pl verlangt inzwischen einen Account (HTTP 503/HTML).
+// Volltextsuche läuft über search-a-licious, Barcodes über die v2-Produkt-API.
+export const OFF_SEARCH_URL = "https://search.openfoodfacts.org/search";
+export const OFF_PRODUCT_URL = "https://world.openfoodfacts.org/api/v2/product";
 
 export const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
 export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
