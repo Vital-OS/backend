@@ -252,6 +252,10 @@ export function normalizeMeal(input, existingId = null) {
     default_addon_ids:     input.default_addon_ids || [],
     linked_supplement_ids: input.linked_supplement_ids || [],
     source:                input.source || "manual",
+    // Ja/Nein-Feld: Werte stammen aus einer offiziellen Quelle (Hersteller, Packung, Open Food Facts).
+    // Die App zeigt daran das blaue Häkchen; ohne Feld würde der Sync es beim Normalisieren verwerfen.
+    official:              input.official === true,
+    barcode:               input.barcode ? String(input.barcode) : null,
     use_count:             Math.max(1, Number(input.use_count || 1)),
     last_used_at:          input.last_used_at || input.updated_at || new Date().toISOString(),
     created_at:            input.created_at || new Date().toISOString(),
