@@ -3,7 +3,7 @@ const { NOTIFICATIONS } = require("./texts.js");
 const texts = NOTIFICATIONS.clientWorkout;
 const assert = require("node:assert/strict");
 const {
-  buildMessage, coachUids, coachUrl, deadTokens, sessionHasSignal, shouldNotify, DEFAULT_COACH_UIDS,
+  buildMessage, coachUids, coachUrl, deadTokens, isCoach, sessionHasSignal, shouldNotify, DEFAULT_COACH_UIDS,
 } = require("./clientWorkout.js");
 
 const NOW = new Date("2026-10-15T10:00:00Z");
@@ -61,6 +61,15 @@ test("COACH_URL aus der Umgebung, ohne Schrägstrich am Ende", () => {
 test("COACH_UIDS aus der Umgebung überschreibt den Standard", () => {
   assert.deepEqual(coachUids({}), DEFAULT_COACH_UIDS);
   assert.deepEqual(coachUids({ COACH_UIDS: " a , b " }), ["a", "b"]);
+});
+
+test("Coach-Zugriff folgt Firestore-Rules: Owner, Claim oder roles-Doc", () => {
+  assert.equal(isCoach({ uid: COACH }), true);
+  assert.equal(isCoach({ uid: COACH, coaches: [] }), true);
+  assert.equal(isCoach({ uid: "env-coach", coaches: ["env-coach"] }), true);
+  assert.equal(isCoach({ uid: "claim-coach", coaches: [], coachClaim: true }), true);
+  assert.equal(isCoach({ uid: "role-coach", coaches: [], firestoreRole: "coach" }), true);
+  assert.equal(isCoach({ uid: KLIENT, coaches: [], coachClaim: false, firestoreRole: "client" }), false);
 });
 
 test("Nachricht enthält keine Notizen, Gewichte oder Übungsnamen", () => {

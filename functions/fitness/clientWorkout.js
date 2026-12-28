@@ -30,6 +30,11 @@ function coachUids(env = process.env) {
   return raw.length ? raw : DEFAULT_COACH_UIDS;
 }
 
+// Gleiche Coach-Definition wie firestore.rules isCoach(): Owner/COACH_UIDS, Claim oder roles-Doc.
+function isCoach({ uid, coaches = coachUids(), coachClaim = false, firestoreRole = null }) {
+  return DEFAULT_COACH_UIDS.includes(uid) || coaches.includes(uid) || coachClaim === true || firestoreRole === "coach";
+}
+
 function isPositive(value) {
   return Number(value) > 0;
 }
@@ -156,6 +161,7 @@ module.exports = {
   coachUids,
   coachUrl,
   deadTokens,
+  isCoach,
   sessionHasSignal,
   shouldNotify,
 };

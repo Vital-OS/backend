@@ -505,14 +505,18 @@ exports.onClientWorkout = functions
     const before = change.before.exists ? change.before.data() : null;
     const after = change.after.exists ? change.after.data() : null;
 
-    const decision = clientWorkout.shouldNotify({ uid, before, after });
+    let decision = clientWorkout.shouldNotify({ uid, before, after });
+    if (!decision.notify) return null;
+
+    const coaches = await coachRecipients();
+    decision = clientWorkout.shouldNotify({ uid, before, after, coaches });
     if (!decision.notify) return null;
 
     const db = getFirestore();
     const clientName = await clientDisplayName(uid);
     const results = [];
 
-    for (const coachUid of clientWorkout.coachUids()) {
+    for (const coachUid of coaches) {
       const pushRef = db.collection("fitness").doc(coachUid).collection("settings").doc("push");
       const stored = (await pushRef.get()).data() || {};
       const pushData = stored.apps?.fitness || {};
@@ -564,7 +568,7 @@ exports.onCoachInbox = functions
     const db = getFirestore();
     const results = [];
 
-    for (const coachUid of inboxRequest.coachUids()) {
+    for (const coachUid of await coachRecipients()) {
       const pushRef = db.collection("fitness").doc(coachUid).collection("settings").doc("push");
       const stored = (await pushRef.get()).data() || {};
       const pushData = stored.apps?.fitness || {};
@@ -608,14 +612,18 @@ exports.onClientMessage = functions
   .onCreate(async (snap, context) => {
     const { uid, mid } = context.params;
     const after = snap.data() || {};
-    const decision = clientMessage.shouldNotify({ uid, after });
+    let decision = clientMessage.shouldNotify({ uid, after });
+    if (!decision.notify) return null;
+
+    const coaches = await coachRecipients();
+    decision = clientMessage.shouldNotify({ uid, after, coaches });
     if (!decision.notify) return null;
 
     const db = getFirestore();
     const clientName = await clientDisplayName(uid);
     const results = [];
 
-    for (const coachUid of clientMessage.coachUids()) {
+    for (const coachUid of coaches) {
       const pushRef = db.collection("fitness").doc(coachUid).collection("settings").doc("push");
       const stored = (await pushRef.get()).data() || {};
       const pushData = stored.apps?.fitness || {};
@@ -661,6 +669,25 @@ function requireAuth(context) {
   return context.auth.uid;
 }
 
+async function isCoachRequest(context, uid) {
+  const roleDoc = await getFirestore().collection("roles").doc(uid).get();
+  return clientWorkout.isCoach({
+    uid,
+    coachClaim: context.auth.token?.coach === true,
+    firestoreRole: roleDoc.exists ? roleDoc.data().role : null,
+  });
+}
+
+async function coachRecipients() {
+  const roles = await getFirestore().collection("roles").where("role", "==", "coach").get();
+  // shortcut: Claim-only-Coaches ohne roles-Doc bleiben über COACH_UIDS zu pflegen, bis Auth listUsers genutzt wird.
+  return [...new Set([
+    ...clientWorkout.DEFAULT_COACH_UIDS,
+    ...clientWorkout.coachUids(),
+    ...roles.docs.map((doc) => doc.id),
+  ])];
+}
+
 // ── Übungs-Inbox auf GitHub: Coach-App liest/schreibt Drafts direkt (inboxGithub.js) ──
 // Secret anlegen: `firebase functions:secrets:set GITHUB_INBOX_TOKEN` (fine-grained PAT,
 // nur nimmsel23/fitness: Contents + Issues read/write). Aufruf: { action: read|write|command }.
@@ -669,7 +696,7 @@ exports.coachInboxGithub = functions
   .runWith({ secrets: ["GITHUB_INBOX_TOKEN"], timeoutSeconds: 30 })
   .https.onCall(async (data, context) => {
     const uid = requireAuth(context);
-    if (!clientWorkout.coachUids().includes(uid)) {
+    if (!(await isCoachRequest(context, uid))) {
       throw new functions.https.HttpsError("permission-denied", "Nur für den Coach.");
     }
     try {
@@ -698,7 +725,7 @@ exports.sendTestPush = functions
     }
     // Coach-Demos nur für den Coach (sonst sähe ein Klient Coach-UI-Texte)
     if ((kind === "clientWorkout" || kind === "inboxRequest" || kind === "clientMessage")
-      && !clientWorkout.coachUids().includes(uid)) {
+      && !(await isCoachRequest(context, uid))) {
       throw new functions.https.HttpsError("permission-denied", "Nur für den Coach.");
     }
 
