@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from fitness.catalog.core.loader import DATA_DIR, load_catalog_yaml
+from fitness.catalog.core.external_corrections import apply_correction, load_external_corrections
 from fitness.catalog.core.non_exercises import is_non_exercise, load_non_exercise_ids
 from fitness.catalog.core.muscle_normalization import normalize_exercise_muscle_list
 from fitness.catalog.core.resolver import normalize_text, GENERIC_FUZZY_TOKENS, fuzzy_candidate_allowed
@@ -25,8 +26,9 @@ def _entries_from_file(filename: str) -> list[dict[str, Any]]:
     doc = load_catalog_yaml(f"exercises/{filename}") or {}
     entries = doc.get("exercises") or []
     blocked = load_non_exercise_ids()
+    corrections = load_external_corrections()
     return [
-        entry for entry in entries
+        apply_correction(entry, corrections) for entry in entries
         if isinstance(entry, dict) and not is_non_exercise(entry, blocked)
     ]
 
@@ -83,13 +85,14 @@ def load_yuhonas_bulk_entries() -> list[dict[str, Any]]:
     if not isinstance(raw, list):
         return []
     blocked = load_non_exercise_ids()
+    corrections = load_external_corrections()
     out: list[dict[str, Any]] = []
     for item in raw:
         if not isinstance(item, dict):
             continue
         entry = yuhonas_item_to_entry(item)
         if entry and not is_non_exercise(entry, blocked):
-            out.append(entry)
+            out.append(apply_correction(entry, corrections))
     return out
 
 
